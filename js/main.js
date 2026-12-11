@@ -1,0 +1,203 @@
+// Hollowfall - main loop, input, rendering, world interaction
+(function () {
+  const OW = window.OW, UI = OW.UI, VW = 480, VH = 270;
+  const $ = (s) => document.querySelector(s);
+  const cv = $('#game'), g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  const light = document.createElement('canvas'); light.width = VW; light.height = VH; const lg = light.getContext('2d');
+  const inp = { w: 0, a: 0, s: 0, d: 0, shift: 0, space: false, attack: false, arcane: false, nova: false, race: false, mx: 0, my: 0, sx: 240, sy: 135, q: 0, rmb: 0 };
+  OW.G = null;
+
+  OW.startGame = (race) => {
+    const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
+    const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
+    UI.initMap(); UI.hideScreen(); $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
+    UI.invDirty = true; OW.msg(`You are an ${race === 'human' ? 'Human' : OW.RACES[race].name}. Survive.`, '#ddd'); OW.msg('Explore the ruins nearby — shrines and chests await. Tab = inventory', '#aaa');
+  };
+  OW.gameOver = () => { const G = OW.G; if (G.state === 'dead') return; G.state = 'dead'; $('#hud').className = 'hidden'; UI.showDeath(G); };
+
+  // ---------- input ----------
+  const KEYS = { w: 'w', a: 'a', s: 's', d: 'd', arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
+  addEventListener('keydown', (e) => {
+    const G = OW.G, k = e.key.toLowerCase();
+    if (k === 'tab') { e.preventDefault(); if (!G || e.repeat) return; if (G.state === 'play') { G.state = 'inv'; UI.openInv(); } else if (G.state === 'inv') { G.state = 'play'; UI.closeInv(); } return; }
+    if (!G) return;
+    if (k === 'escape') { if (G.state === 'play') { G.state = 'paused'; UI.showPause(); } else if (G.state === 'paused') { G.state = 'play'; UI.hideScreen(); } else if (G.state === 'inv') { G.state = 'play'; UI.closeInv(); } else if (G.state === 'map') { G.state = 'play'; $('#mapwrap').className = 'hidden'; } return; }
+    if (k === 'm' && !e.repeat) { if (G.state === 'play') { G.state = 'map'; $('#mapwrap').className = ''; UI.drawMini(true); } else if (G.state === 'map') { G.state = 'play'; $('#mapwrap').className = 'hidden'; } return; }
+    if (G.state !== 'play') return;
+    if (KEYS[k]) { inp[KEYS[k]] = 1; e.preventDefault(); }
+    else if (k === 'shift') inp.shift = 1;
+    else if (k === ' ') { inp.space = true; e.preventDefault(); }
+    else if (k === 'q') inp.q = 1;
+    else if (k === 'e' && !e.repeat) inp.nova = true;
+    else if (k === 'r' && !e.repeat) inp.race = true;
+    else if (k === 'f' && !e.repeat) interact();
+  });
+  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (KEYS[k]) inp[KEYS[k]] = 0; else if (k === 'shift') inp.shift = 0; else if (k === 'q') inp.q = 0; });
+  addEventListener('blur', () => { inp.w = inp.a = inp.s = inp.d = inp.shift = inp.q = inp.rmb = 0; inp.attack = false; });
+  cv.addEventListener('mousedown', (e) => { if (e.button === 0) inp.attack = true; if (e.button === 2) inp.rmb = 1; });
+  addEventListener('mouseup', (e) => { if (e.button === 0) inp.attack = false; if (e.button === 2) inp.rmb = 0; });
+  addEventListener('contextmenu', (e) => { if (e.target === cv) e.preventDefault(); });
+  addEventListener('mousemove', (e) => { const r = cv.getBoundingClientRect(); inp.sx = ((e.clientX - r.left) / r.width) * VW; inp.sy = ((e.clientY - r.top) / r.height) * VH; });
+  function layout() {
+    const s = Math.min(innerWidth / 16, innerHeight / 9), w = Math.floor(s * 16), h = Math.floor(s * 9), st = $('#stage');
+    st.style.width = w + 'px'; st.style.height = h + 'px'; st.style.fontSize = Math.max(11, h / 25) + 'px';
+  }
+  addEventListener('resize', layout); layout();
+
+  // ---------- interaction ----------
+  function nearProp() {
+    const G = OW.G, p = G.player; let best = null, bd = 26;
+    for (const pr of G.world.props) { if (pr.used) continue; const d = OW.dist(pr.x, pr.y, p.x, p.y); if (d < bd) { bd = d; best = pr; } }
+    return best;
+  }
+  const PROMPT = { chest: 'Open Chest', shrine: 'Pray at Shrine', altar: 'Touch the Altar', secret: 'Investigate', spring: 'Drink from Spring' };
+  function interact() {
+    const G = OW.G, p = G.player, pr = nearProp(); if (!pr) return;
+    pr.used = true; const L = G.danger, S = p.S;
+    if (pr.t === 'chest') {
+      const rolls = [10, 25, 60][pr.tier]; const items = OW.lootRolls(rolls, L, S.luck);
+      items.push(OW.guaranteed(L, S.luck, pr.tier === 0 ? 0 : pr.tier === 1 ? 1 : 2)); if (pr.tier === 2) items.push(OW.guaranteed(L, S.luck, 2));
+      items.forEach((it) => OW.addDrop(it, pr.x, pr.y, 120)); OW.burst(pr.x, pr.y, 12, '#ffd040'); OW.msg(`Chest opened (${items.length} items)`, '#ffd040');
+    } else if (pr.t === 'shrine') {
+      const sh = pr.sh, ex = p.buffs.find((b) => b.id === sh.id); if (ex) ex.t = sh.dur; else p.buffs.push({ id: sh.id, name: sh.name, t: sh.dur, col: sh.col, buff: sh.buff });
+      OW.recalc(p); OW.msg(`${sh.name}: ${sh.desc} (${sh.dur}s)`, sh.col); OW.ring(pr.x, pr.y, 30, sh.col);
+    } else if (pr.t === 'altar') { const r = pr.alt.f(p); OW.recalc(p); OW.msg(`Permanent blessing: ${r}`, '#d080ff'); OW.ring(pr.x, pr.y, 40, '#d080ff'); }
+    else if (pr.t === 'secret') {
+      const a = OW.pick(OW.ATTRS), b = OW.pick(OW.ATTRS); p.perm.attrs[a] = (p.perm.attrs[a] || 0) + 8; p.perm.attrs[b] = (p.perm.attrs[b] || 0) + 8; OW.recalc(p);
+      [OW.guaranteed(L, S.luck, 2), OW.guaranteed(L, S.luck, 2), OW.guaranteed(L, S.luck, 3)].concat(OW.lootRolls(25, L, S.luck)).forEach((it) => OW.addDrop(it, pr.x, pr.y, 150));
+      OW.msg(`Secret found! +8 ${OW.ATTR[a].name}, +8 ${OW.ATTR[b].name}`, '#80ffd0'); OW.ring(pr.x, pr.y, 60, '#80ffd0');
+    } else if (pr.t === 'spring') { p.hp = S.maxHp; p.mana = S.maxMana; p.faith = S.maxFaith; p.stam = S.maxStam; OW.msg('The spring restores you.', '#60c0ff'); OW.ring(pr.x, pr.y, 30, '#60c0ff'); }
+    UI.invDirty = true;
+  }
+
+  // ---------- update ----------
+  function update(dt) {
+    const G = OW.G, p = G.player;
+    G.time += dt; G.danger = 1 + Math.floor(G.time / 20);
+    inp.arcane = !!(inp.q || inp.rmb);
+    G.cam.x = OW.clamp(Math.round(p.x - VW / 2), 0, G.world.W * 16 - VW); G.cam.y = OW.clamp(Math.round(p.y - VH / 2), 0, G.world.H * 16 - VH);
+    inp.mx = inp.sx + G.cam.x; inp.my = inp.sy + G.cam.y;
+    OW.updatePlayer(dt, inp);
+    if (G.state !== 'play') return;
+    OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt);
+    for (const a of [G.floaters, G.rings, G.beams]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); }
+    for (const f of G.floaters) f.y -= 18 * dt;
+    for (let i = G.parts.length - 1; i >= 0; i--) { const q = G.parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; if (q.t <= 0) G.parts.splice(i, 1); }
+    G.shake *= Math.pow(0.02, dt); if (G.blind > 0) G.blind -= dt;
+    G.exploreT -= dt; if (G.exploreT <= 0) { G.exploreT = 0.3; UI.reveal(); }
+    const pr = nearProp(); G.prompt = pr; const pe = $('#prompt'); const t = pr ? `[F] ${PROMPT[pr.t]}` : ''; if (pe.textContent !== t) pe.textContent = t;
+    UI.updateHud(); UI.drawMini(false);
+  }
+
+  // ---------- render ----------
+  const SHADOW = 'rgba(0,0,0,.35)';
+  function drawProp(pr, x, y, p) {
+    const t = performance.now() / 1000;
+    if (pr.t === 'chest') {
+      const c = ['#7a5230', '#8a909c', '#d8b030'][pr.tier], d = pr.used ? 0.5 : 1; g.globalAlpha = d;
+      g.fillStyle = '#1a1210'; g.fillRect(x - 6, y - 5, 12, 10); g.fillStyle = c; g.fillRect(x - 5, y - 4, 10, 8); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 5, y, 10, 1); g.fillStyle = '#e8d070'; g.fillRect(x - 1, y - 1, 2, 3);
+      if (pr.used) { g.fillStyle = '#000'; g.fillRect(x - 5, y - 4, 10, 2); } g.globalAlpha = 1;
+    } else if (pr.t === 'shrine') {
+      g.fillStyle = '#4a4650'; g.fillRect(x - 4, y - 2, 8, 8); g.fillRect(x - 2, y - 8, 4, 8); g.fillStyle = pr.sh.col; g.globalAlpha = pr.used ? 0.2 : 0.7 + 0.3 * Math.sin(t * 4); g.fillRect(x - 2, y - 12, 4, 4); g.globalAlpha = 1;
+    } else if (pr.t === 'altar') {
+      g.fillStyle = '#2a2236'; g.fillRect(x - 6, y - 4, 12, 10); g.fillStyle = '#403458'; g.fillRect(x - 5, y - 6, 10, 3); g.fillStyle = '#d080ff'; g.globalAlpha = pr.used ? 0.2 : 0.6 + 0.4 * Math.sin(t * 3); g.fillRect(x - 1, y - 3, 2, 6); g.fillRect(x - 3, y - 1, 6, 2); g.globalAlpha = 1;
+    } else if (pr.t === 'secret') {
+      const d = OW.dist(pr.x, pr.y, p.x, p.y); if (d > 90 && !pr.used) return;
+      g.fillStyle = '#80ffd0'; g.globalAlpha = pr.used ? 0.15 : 0.35 + 0.5 * Math.sin(t * 5 + x); g.fillRect(x - 1, y - 6 + ((t * 8) % 6), 2, 2); g.fillRect(x - 5, y, 10, 1); g.globalAlpha = 1;
+      g.fillStyle = '#5a5850'; g.fillRect(x - 4, y - 1, 8, 5);
+    } else if (pr.t === 'spring') {
+      g.fillStyle = '#1c3a5a'; g.fillRect(x - 7, y - 3, 14, 8); g.fillStyle = pr.used ? '#2a4a60' : '#60c0ff'; g.globalAlpha = 0.6 + 0.3 * Math.sin(t * 3); g.fillRect(x - 5, y - 2, 10, 5); g.globalAlpha = 1;
+    }
+  }
+  function render() {
+    const G = OW.G, p = G.player, w = G.world, t = performance.now() / 1000;
+    const sh = G.shake > 0.2 ? [OW.rand(-G.shake, G.shake), OW.rand(-G.shake, G.shake)] : [0, 0];
+    const cx = Math.round(G.cam.x + sh[0]), cy = Math.round(G.cam.y + sh[1]);
+    g.fillStyle = '#05040a'; g.fillRect(0, 0, VW, VH);
+    g.drawImage(w.canvas, cx, cy, VW, VH, 0, 0, VW, VH);
+    const vis = (x, y, m = 40) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m;
+    for (const pr of w.props) if (vis(pr.x, pr.y)) drawProp(pr, Math.round(pr.x - cx), Math.round(pr.y - cy), p);
+    OW.drawHazards(g, cx, cy);
+    for (const d of G.drops) {
+      if (!vis(d.x, d.y)) continue; const r = OW.RARITIES[d.item.rar], x = Math.round(d.x - cx), y = Math.round(d.y - cy + Math.sin(t * 4 + d.x) * 1.5);
+      if (d.item.rar >= 3) { g.fillStyle = r.color; g.globalAlpha = 0.25; g.fillRect(x - 1, y - 18, 2, 18); g.globalAlpha = 1; }
+      g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); g.fillStyle = r.anim ? `hsl(${(t * 200) % 360},100%,70%)` : r.color; g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 2, y - 2, 2, 2);
+      if (d.t > d.life - 8 && Math.floor(t * 4) % 2) { g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); }
+    }
+    // entities, y-sorted
+    const ents = [];
+    for (const e of G.enemies) if (!e.dead && vis(e.x, e.y, 60)) ents.push(e);
+    ents.push(p); ents.sort((a, b) => a.y - b.y);
+    for (const e of ents) {
+      const x = Math.round(e.x - cx), y = Math.round(e.y - cy);
+      if (e === p) { drawPlayer(x, y); continue; }
+      if (e.hidden > 0) continue;
+      const v = e.boss ? 'b' : e.elite ? 'e' : e.flash > 0 ? 'h' : '', s = OW.spr(e.sprite, v);
+      g.fillStyle = SHADOW; g.beginPath(); g.ellipse(x, y + e.r * 0.8, e.r * 0.9, e.r * 0.35, 0, 0, OW.TAU); g.fill();
+      if (e.boss && e.enraged) { g.fillStyle = 'rgba(255,30,30,' + (0.12 + 0.08 * Math.sin(t * 8)) + ')'; g.beginPath(); g.arc(x, y, e.r * 2.2, 0, OW.TAU); g.fill(); }
+      else if (e.elite) { g.fillStyle = 'rgba(255,216,32,' + (0.08 + 0.05 * Math.sin(t * 5)) + ')'; g.beginPath(); g.arc(x, y, e.r * 1.6, 0, OW.TAU); g.fill(); }
+      if (e.def.phase && !e.boss) g.globalAlpha = 0.7; if (e.stun > 0) g.globalAlpha = 0.6;
+      const bob = e.def.fly ? Math.sin(e.t * 8) * 2 : 0, face = e.x > G.player.x ? -1 : 1;
+      g.save(); g.translate(x, Math.round(y - s.height / 2 + bob)); g.scale(face, 1); g.drawImage(s, -s.width / 2, 0); g.restore(); g.globalAlpha = 1;
+      if (e.boss && e.shield > 0) { g.strokeStyle = '#88aaff'; g.globalAlpha = 0.6 + 0.3 * Math.sin(t * 6); g.lineWidth = 2; g.beginPath(); g.arc(x, y, e.r * 1.5, 0, OW.TAU); g.stroke(); g.globalAlpha = 1; }
+      if (!e.boss && (e.elite || e.hp < e.maxHp)) { const bw = Math.max(12, e.r * 2); g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, y - e.r - 9, bw + 2, 4); g.fillStyle = e.elite ? '#ffd820' : '#c02828'; g.fillRect(x - bw / 2, y - e.r - 8, bw * (e.hp / e.maxHp), 2); }
+    }
+    for (const s of G.eproj) { const x = s.x - cx, y = s.y - cy; g.fillStyle = s.col; g.globalAlpha = 0.35; g.beginPath(); g.arc(x, y, s.r + 2, 0, OW.TAU); g.fill(); g.globalAlpha = 1; g.fillStyle = s.col; g.fillRect(x - s.r / 2, y - s.r / 2, s.r, s.r); g.fillStyle = '#fff'; g.fillRect(x - 1, y - 1, 2, 2); }
+    for (const s of G.pproj) { const x = s.x - cx, y = s.y - cy; g.fillStyle = s.col; g.globalAlpha = 0.4; g.fillRect(x - 3, y - 3, 6, 6); g.globalAlpha = 1; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    for (const b of G.beams) { g.strokeStyle = b.col; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x1 - cx, b.y1 - cy); g.lineTo(b.x2 - cx, b.y2 - cy); g.stroke(); }
+    for (const r of G.rings) { g.strokeStyle = r.col; g.globalAlpha = r.t / r.max; g.lineWidth = 2; g.beginPath(); g.arc(r.x - cx, r.y - cy, r.r * (1 - r.t / r.max * 0.6), 0, OW.TAU); g.stroke(); g.globalAlpha = 1; }
+    for (const q of G.parts) { g.fillStyle = q.col; g.fillRect(Math.round(q.x - cx), Math.round(q.y - cy), 2, 2); }
+    lighting(cx, cy);
+    g.textAlign = 'center'; g.lineJoin = 'round';
+    for (const f of G.floaters) { g.font = (f.big ? 'bold 10px' : 'bold 8px') + ' monospace'; g.globalAlpha = Math.min(1, f.t * 3); g.lineWidth = 2; g.strokeStyle = '#000'; g.strokeText(f.text, f.x - cx, f.y - cy); g.fillStyle = f.col; g.fillText(f.text, f.x - cx, f.y - cy); } g.globalAlpha = 1;
+    const hr = p.hp / p.S.maxHp; if (hr < 0.35) { const gr = g.createRadialGradient(VW / 2, VH / 2, 90, VW / 2, VH / 2, 280); gr.addColorStop(0, 'rgba(120,0,0,0)'); gr.addColorStop(1, `rgba(150,0,0,${(0.35 - hr) * 1.4})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); }
+  }
+  function drawPlayer(x, y) {
+    const G = OW.G, p = G.player, s = OW.playerSprite(p.race), t = performance.now() / 1000;
+    g.fillStyle = SHADOW; g.beginPath(); g.ellipse(x, y + 6, 6, 2.5, 0, 0, OW.TAU); g.fill();
+    if (p.invuln > 0 && p.roll <= 0 && Math.floor(t * 20) % 2) g.globalAlpha = 0.5;
+    if (p.roll > 0) g.globalAlpha = 0.6;
+    if (p.rab.t > 0) { g.fillStyle = p.race === 'orc' ? 'rgba(255,60,30,.25)' : 'rgba(255,230,120,.25)'; g.beginPath(); g.arc(x, y, 11 + Math.sin(t * 10), 0, OW.TAU); g.fill(); }
+    const bob = p.moving ? Math.abs(Math.sin(t * 12)) * -1.5 : 0;
+    g.save(); g.translate(x, Math.round(y - 4 + bob)); g.scale(p.face, 1); g.drawImage(s, -4, -4); g.restore();
+    if (p.hitFlash > 0) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 4, y - 8, 8, 8); } g.globalAlpha = 1;
+    const w = p.eq.main && OW.WEAPONS[p.eq.main.kind];
+    if (p.swing) { const sw = p.swing; g.strokeStyle = '#fff'; g.globalAlpha = sw.t / 0.16; g.lineWidth = 2; g.beginPath(); g.arc(x, y, sw.range * 0.85, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.lineWidth = 1; g.strokeStyle = '#9ac'; g.beginPath(); g.arc(x, y, sw.range * 0.65, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.globalAlpha = 1; }
+    g.fillStyle = '#fff'; g.globalAlpha = 0.5; g.fillRect(x + Math.cos(p.aim) * 16 - 1, y + Math.sin(p.aim) * 16 - 1, 2, 2); g.globalAlpha = 1;
+  }
+  function lighting(cx, cy) {
+    const G = OW.G, p = G.player, blind = G.blind > 0;
+    lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, VW, VH); lg.fillStyle = blind ? 'rgba(2,1,6,.94)' : 'rgba(4,3,12,.62)'; lg.fillRect(0, 0, VW, VH);
+    lg.globalCompositeOperation = 'destination-out';
+    const L = (x, y, r, a) => { const gr = lg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.5, `rgba(0,0,0,${a * 0.75})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = gr; lg.fillRect(x - r, y - r, r * 2, r * 2); };
+    L(p.x - cx, p.y - cy, blind ? 50 : 175, 1);
+    if (!blind) {
+      for (const pr of G.world.props) if (!pr.used && (pr.t === 'shrine' || pr.t === 'altar') && OW.dist(pr.x, pr.y, p.x, p.y) < 320) L(pr.x - cx, pr.y - cy, 38, 0.7);
+      if (G.boss) L(G.boss.x - cx, G.boss.y - cy, 90, 0.7);
+      for (const e of G.enemies) if (e.elite && Math.abs(e.x - p.x) < 260 && Math.abs(e.y - p.y) < 160) L(e.x - cx, e.y - cy, 26, 0.5);
+      for (const s of G.pproj) L(s.x - cx, s.y - cy, 22, 0.6);
+    }
+    g.drawImage(light, 0, 0);
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const G = OW.G;
+    if (G && (G.state === 'play' || G.state === 'inv' || G.state === 'paused' || G.state === 'map' || G.state === 'dead')) {
+      if (G.state === 'play') update(dt);
+      if (G.state !== 'dead' || true) render();
+    }
+    requestAnimationFrame(frame);
+  }
+  UI.init(); UI.bindInv(); UI.showIntro(); requestAnimationFrame(frame);
+  // debug helpers (open the console): OW.dbg.give(rarity, kind), OW.dbg.time(seconds), OW.dbg.level(n), OW.dbg.boss(i)
+  OW.dbg = {
+    give(r = 4, kind) { const p = OW.G.player, f = OW.freeSlot(p); const it = OW.genItem(r, OW.G.danger, kind ? { kind } : {}); if (f >= 0) p.inv[f] = it; return it; },
+    time(s) { OW.G.time = s; OW.G.nextEvent = (Math.floor(s / 300) + 1) * 300; OW.G.eventIdx = Math.floor(s / 300); },
+    level(n = 1) { for (let i = 0; i < n; i++) OW.addXp(OW.G.player.xpNext); },
+    boss(i = 0) { OW.spawnBoss(i); },
+    god() { OW.G.player.god = true; },
+  };
+})();

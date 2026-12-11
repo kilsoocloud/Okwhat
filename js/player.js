@@ -1,0 +1,295 @@
+// Hollowfall - player: stats, combat, spells, race abilities, leveling
+(function () {
+  const OW = window.OW, A = OW.ATTRS;
+  const FISTS = { kind: 'fists', wep: 1, hands: 1, dmg: 3, slot: 'main', stats: [], fx: [] };
+  OW.WEAPONS.fists = { name: 'Fists', hands: 1, cls: 'melee', school: 'phys', dmg: 3, aps: 1.8, range: 20, arc: 1.4, scale: { str: 1 } };
+  OW.INV_SIZE = 40;
+
+  OW.newPlayer = (race) => {
+    const R = OW.RACES[race], p = {
+      race, x: 0, y: 0, vx: 0, vy: 0, aim: 0, face: 1, level: 1, xp: 0, points: 0,
+      alloc: {}, perm: { attrs: {}, hpPct: 0, xpPct: 0, dmgPct: 0 }, buffs: [],
+      eq: { helm: null, shoulder: null, chest: null, pants: null, boots: null, amulet: null, main: null, off: null, artifact: null, rings: [null, null, null, null] },
+      inv: new Array(OW.INV_SIZE).fill(null), cd: { atk: 0, arc: 0, nova: 0 }, rab: { t: 0, cd: 0 }, hb: null,
+      invuln: 0, roll: 0, rollDx: 0, rollDy: 0, stamDelay: 0, hitFlash: 0, swing: null, harvest: 0, harvestT: 0, haste: 0, windReady: 0,
+      kills: 0, bossKills: 0, autoDiscard: -1, S: null,
+    };
+    A.forEach((k) => (p.alloc[k] = 0));
+    p.eq.main = OW.starterItem(R.start);
+    OW.recalc(p);
+    p.hp = p.S.maxHp; p.mana = p.S.maxMana; p.faith = p.S.maxFaith; p.stam = p.S.maxStam;
+    p.xpNext = OW.xpNeed(1);
+    return p;
+  };
+  OW.xpNeed = (l) => Math.round(12 + 8 * Math.pow(l, 1.45));
+  OW.eachEq = (p, fn) => {
+    for (const k of ['helm', 'shoulder', 'chest', 'pants', 'boots', 'amulet', 'main', 'off', 'artifact']) if (p.eq[k]) fn(p.eq[k]);
+    p.eq.rings.forEach((r) => r && fn(r));
+  };
+  OW.recalc = (p) => {
+    const R = OW.RACES[p.race], gear = {}, fx = {}, G = OW.G;
+    let armor = 0, block = 0, msPen = 0;
+    OW.eachEq(p, (it) => {
+      for (const s of it.stats) gear[s.k] = (gear[s.k] || 0) + s.v;
+      armor += it.armor || 0; block = Math.max(block, it.block || 0);
+      if (it.atype === 'plate') msPen += OW.ARMOR_TYPES.plate.msPen;
+      for (const e of it.fx) { const d = OW.effectDef(e.id); fx[d.k] = (fx[d.k] || 0) + d.b * e.m; }
+    });
+    const bf = {};
+    for (const b of p.buffs) for (const k in b.buff) bf[k] = (bf[k] || 0) + b.buff[k];
+    if (p.rab.t > 0 && p.race === 'orc') { bf.as = (bf.as || 0) + 0.3; bf.ms = (bf.ms || 0) + 0.5; }
+    const Av = {};
+    for (const k of A) {
+      let v = R.base[k] + p.alloc[k] + (p.perm.attrs[k] || 0) + (gear[k] || 0) + (bf[k] || 0);
+      v *= 1 + (fx.allPct || 0);
+      if (p.hb) { if (p.hb.stats.includes(k)) v *= 1.5; if (k === 'luck') v *= 2; }
+      Av[k] = v;
+    }
+    const lvl = G ? G.danger : 1;
+    const elfPct = p.race === 'elf' ? 15 + Av.end : 0;
+    const S = { A: Av, fx, gear, bf };
+    S.maxHp = (60 + Av.tou * 8 + p.level * 6 + (gear.hp || 0)) * R.hpMul * (1 + (fx.hpPct || 0) + p.perm.hpPct);
+    S.maxMana = 30 + Av.wis * 4 + (gear.mana || 0);
+    S.manaRegen = (1.5 + Av.wis * 0.12) * (1 + elfPct / 100);
+    S.maxFaith = 20 + Av.faith * 3 + (gear.fmax || 0);
+    S.faithRegen = 0.6 + Av.faith * 0.08;
+    S.maxStam = 80 + Av.end * 4; S.stamRegen = 14 + Av.end * 0.6;
+    S.armor = (armor + Av.tou * 1.5) * (1 + (fx.armorPct || 0));
+    S.dr = Math.min(0.9, S.armor / (S.armor + 60 + lvl * 10) + (fx.dr || 0) + (bf.dr || 0));
+    S.move = 62 * R.speed * (1 + Av.end * 0.004 + (gear.ms || 0) / 100 + (fx.ms || 0) + (bf.ms || 0) - msPen);
+    S.aps = 1 + Av.agi * 0.012 + (gear.as || 0) / 100 + (bf.as || 0) + (p.haste > 0 ? fx.haste || 0 : 0);
+    S.dmgPct = (gear.dmg || 0) / 100 + (bf.dmg || 0) + p.perm.dmgPct;
+    S.magicPct = (gear.mdmg || 0) / 100 + (fx.arcana || 0) + (bf.arcana || 0) + (p.race === 'elf' ? Math.max(0, elfPct - 50) * 0.005 : 0);
+    S.divinePct = (gear.ddmg || 0) / 100 + (fx.arcana || 0) + (bf.arcana || 0);
+    S.elfPct = elfPct;
+    S.crit = 0.05 + (gear.crit || 0) / 100 + (fx.crit || 0);
+    S.critMult = 1.5 + (gear.critd || 0) / 100;
+    S.xpMult = 1 + (gear.xp || 0) / 100 + (fx.xp || 0) + p.perm.xpPct;
+    S.hpRegen = (gear.hpr || 0) + (fx.regen || 0) * S.maxHp + (bf.regen || 0) * S.maxHp;
+    S.block = block; S.dodge = fx.dodge || 0; S.thorns = fx.thorns || 0; S.dbl = fx.dbl || 0; S.chain = fx.chain || 0;
+    S.exec = fx.exec || 0; S.ls = fx.ls || 0; S.bane = fx.bane || 0; S.spec = fx.spec || 0; S.echo = fx.echo || 0; S.shock = fx.shock || 0;
+    S.leech = fx.leech || 0; S.bleed = fx.bleed || 0; S.burn = fx.burn || 0; S.chill = fx.chill || 0; S.wind = fx.wind || 0;
+    S.magnet = 1 + (fx.magnet || 0); S.explode = fx.explode || 0; S.harvestV = fx.harvest || 0; S.luck = Av.luck;
+    const old = p.S; p.S = S;
+    if (old) { p.hp = Math.min(p.hp, S.maxHp); } return S;
+  };
+  // ----- luck / xp -----
+  OW.xpRoll = (luck) => {
+    const c5 = Math.min(1, luck <= 100 ? luck * 0.005 : 0.5 + (luck - 100) * 0.0025);
+    const c25 = luck > 300 ? Math.min(0.5, (luck - 300) * 0.001) : 0;
+    if (Math.random() < c25) return 25;
+    return Math.random() < c5 ? 5 : 1;
+  };
+  OW.addXp = (n) => {
+    const p = OW.G.player; p.xp += n;
+    while (p.xp >= p.xpNext) {
+      p.xp -= p.xpNext; p.level++; p.points += 3; p.xpNext = OW.xpNeed(p.level);
+      OW.recalc(p); p.hp = Math.min(p.S.maxHp, p.hp + p.S.maxHp * 0.25);
+      OW.msg(`LEVEL ${p.level}! +3 attribute points (TAB)`, '#ffe070'); OW.ring(p.x, p.y, 30, '#ffe070');
+    }
+  };
+  // ----- damage -----
+  OW.wepBase = (p, w) => {
+    const d = OW.WEAPONS[w.kind] || OW.WEAPONS.fists; let m = 1;
+    for (const k in d.scale) m += 0.035 * d.scale[k] * p.S.A[k];
+    return w.dmg * m;
+  };
+  OW.schoolMult = (p, s) => 1 + p.S.dmgPct + (s === 'magic' ? p.S.magicPct : s === 'divine' ? p.S.divinePct : 0);
+  OW.estDps = (p, it) => {
+    const d = OW.WEAPONS[it.kind]; if (!d) return 0;
+    const aps = d.aps * (d.school === 'phys' ? p.S.aps : 1);
+    return OW.wepBase(p, it) * OW.schoolMult(p, d.school) * (1 + p.S.crit * (p.S.critMult - 1)) * aps;
+  };
+  OW.hitEnemy = (e, base, o = {}) => {
+    const G = OW.G, p = G.player, S = p.S;
+    if (e.dead) return;
+    let d = base * OW.schoolMult(p, o.school || 'phys') * OW.rand(0.92, 1.08);
+    d *= 1 + S.harvestV * p.harvest;
+    if (e.elite || e.boss) d *= 1 + S.bane;
+    if (e.hp < e.maxHp * 0.3) d *= 1 + S.exec;
+    let crit = false;
+    if (!o.noCrit && Math.random() < S.crit) { crit = true; d *= S.critMult; }
+    OW.dealDamage(e, d, crit);
+    if (o.src === 'weapon' && !o.noProc) {
+      if (S.ls) p.hp = Math.min(S.maxHp, p.hp + d * S.ls);
+      if (S.leech) { p.mana = Math.min(S.maxMana, p.mana + S.leech); p.faith = Math.min(S.maxFaith, p.faith + S.leech); }
+      if (S.dbl && Math.random() < S.dbl) OW.hitEnemy(e, base, { school: o.school, src: 'weapon', noProc: true });
+      if (S.bleed) e.dots.push({ t: 3, dps: (d * S.bleed) / 3, col: '#c02020' });
+      if (S.burn) e.dots.push({ t: 3, dps: (d * S.burn) / 3, col: '#ff8020' });
+      if (S.chill) e.slow = { t: 2, v: Math.min(0.7, S.chill) };
+      if (o.stun && !e.boss && Math.random() < o.stun) e.stun = 0.7;
+      if (S.chain && Math.random() < S.chain) {
+        let n = 0, last = e;
+        for (const t of OW.nearEnemies(e.x, e.y, 80)) { if (t === e || t.dead || n >= 3) continue; OW.dealDamage(t, d * 0.6, false); G.beams.push({ x1: last.x, y1: last.y, x2: t.x, y2: t.y, t: 0.15, col: '#a0e0ff' }); last = t; n++; }
+      }
+      if (S.shock && Math.random() < S.shock) {
+        OW.ring(e.x, e.y, 40, '#ffe080');
+        for (const t of OW.nearEnemies(e.x, e.y, 44)) if (t !== e) OW.dealDamage(t, d * 2, false);
+      }
+      if (S.spec && Math.random() < S.spec) for (let i = -1; i <= 1; i++) OW.pshot(e.x, e.y, p.aim + i * 0.5, 200, base * 0.5, 'phys', '#a0f0ff', { life: 0.6, src: 'proc' });
+    }
+  };
+  OW.dealDamage = (e, d, crit) => {
+    if (e.dead || (e.boss && e.hidden > 0)) return;
+    if (e.boss && e.shield > 0) { e.shield -= d; OW.floater(e.x, e.y - 14, 'WARDED', '#88aaff'); if (e.shield <= 0) { e.shield = 0; OW.msg('Ward broken!', '#88ccff'); } return; }
+    e.hp -= d; e.flash = 0.08; e.aggro = 1;
+    OW.floater(e.x + OW.rand(-5, 5), e.y - e.r - 6, OW.fmt(d), crit ? '#ffd040' : '#ffffff', crit);
+    if (e.hp <= 0) OW.killEnemy(e);
+  };
+  OW.damagePlayer = (a, src) => {
+    const G = OW.G, p = G.player, S = p.S;
+    if (p.invuln > 0 || p.god || G.state !== 'play') return;
+    if (Math.random() < S.dodge) { OW.floater(p.x, p.y - 12, 'EVADE', '#80ffd0'); return; }
+    let d = a * (1 - S.dr);
+    if (S.block && Math.random() < S.block) { d *= 0.5; OW.floater(p.x, p.y - 18, 'BLOCK', '#a0b0ff'); }
+    p.hp -= d; p.hitFlash = 0.15; p.invuln = 0.12; G.shake = Math.max(G.shake, Math.min(4, 1 + d / S.maxHp * 10));
+    OW.floater(p.x, p.y - 10, '-' + OW.fmt(d), '#ff5050');
+    if (S.thorns && src && src.hp > 0 && !src.dead) OW.dealDamage(src, d * S.thorns, false);
+    if (p.hp <= 0) {
+      if (S.wind && G.time >= p.windReady) { p.hp = S.maxHp * 0.35; p.windReady = G.time + 300; p.invuln = 1.5; OW.msg('Second Wind!', '#80ffd0'); OW.ring(p.x, p.y, 60, '#80ffd0'); }
+      else OW.gameOver();
+    }
+  };
+  // ----- projectiles -----
+  OW.pshot = (x, y, ang, spd, dmg, school, col, o = {}) => {
+    OW.G.pproj.push(Object.assign({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, dmg, school, col, life: 1, pierce: 0, r: 3, hit: new Set(), src: 'weapon' }, o));
+  };
+  OW.updatePProj = (dt) => {
+    const G = OW.G, a = G.pproj;
+    for (let i = a.length - 1; i >= 0; i--) {
+      const s = a[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      let dead = s.life <= 0 || !G.world.free(s.x, s.y, 1);
+      if (!dead) for (const e of OW.nearEnemies(s.x, s.y, s.r + 10)) {
+        if (e.dead || s.hit.has(e) || OW.dist(s.x, s.y, e.x, e.y) > e.r + s.r) continue;
+        s.hit.add(e);
+        OW.hitEnemy(e, s.dmg, { school: s.school, src: s.src === 'proc' ? 'proc' : 'weapon', noProc: s.src === 'proc' });
+        if (s.aoe) { OW.ring(s.x, s.y, s.aoe, s.col); for (const t of OW.nearEnemies(s.x, s.y, s.aoe)) if (t !== e) OW.hitEnemy(t, s.dmg * 0.6, { school: s.school, noProc: true }); }
+        if (s.pierce-- <= 0) { dead = true; break; }
+      }
+      if (dead) a.splice(i, 1);
+    }
+  };
+  // ----- attacks -----
+  function fireWeapon(p, w, mult, ang) {
+    const d = OW.WEAPONS[w.kind] || OW.WEAPONS.fists, S = p.S;
+    let dmg = OW.wepBase(p, w) * mult;
+    if (d.cls === 'melee') {
+      if (mult >= 1) p.swing = { t: 0.16, ang, arc: d.arc, range: d.range, kind: w.kind };
+      for (const e of OW.nearEnemies(p.x, p.y, d.range + 14)) {
+        if (e.dead) continue;
+        const dd = OW.dist(p.x, p.y, e.x, e.y);
+        if (dd > d.range + e.r) continue;
+        if (dd > 12 && Math.abs(OW.angDiff(Math.atan2(e.y - p.y, e.x - p.x), ang)) > d.arc / 2) continue;
+        OW.hitEnemy(e, dmg, { school: 'phys', src: 'weapon', stun: d.stun });
+      }
+      return;
+    }
+    const res = d.school === 'divine' ? 'faith' : 'mana';
+    if (d.cost) { if (p[res] >= d.cost) p[res] -= d.cost; else dmg *= 0.25; }
+    const col = d.school === 'magic' ? '#6aa8ff' : d.school === 'divine' ? '#fff0a0' : '#d8c8a0';
+    const shots = d.school !== 'phys' && Math.random() < S.echo ? 2 : 1;
+    for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { life: d.range / d.speed, pierce: d.pierce || 0, aoe: d.aoe, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
+  }
+  OW.tryAttack = () => {
+    const p = OW.G.player; if (p.cd.atk > 0 || p.roll > 0) return;
+    const main = p.eq.main, off = p.eq.off && p.eq.off.wep ? p.eq.off : null;
+    const w = main || (off ? null : FISTS);
+    let aps = 1;
+    if (w) { const d = OW.WEAPONS[w.kind]; aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, w, 1, p.aim); }
+    if (off && (!main || main.hands === 1)) { const d = OW.WEAPONS[off.kind]; if (!w) aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, off, w ? 0.5 : 1, p.aim + (w ? 0.08 : 0)); }
+    p.cd.atk = 1 / aps;
+  };
+  OW.castArcane = () => {
+    const G = OW.G, p = G.player, S = p.S;
+    if (p.cd.arc > 0) return; if (p.mana < 8) { OW.hint('Not enough mana'); return; }
+    p.mana -= 8; p.cd.arc = 0.45;
+    const dmg = 14 * (1 + 0.06 * S.A.wis), n = Math.random() < S.echo ? 2 : 1;
+    for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + i * 0.15, 250, dmg, 'magic', '#7ab8ff', { life: 1, pierce: 1, r: 4, src: 'spell' });
+  };
+  OW.castNova = () => {
+    const G = OW.G, p = G.player, S = p.S;
+    if (p.cd.nova > 0) return; if (p.faith < 20) { OW.hint('Not enough faith'); return; }
+    p.faith -= 20; p.cd.nova = 3;
+    const dmg = 18 * (1 + 0.06 * S.A.faith), n = Math.random() < S.echo ? 2 : 1;
+    for (let k = 0; k < n; k++) setTimeout(() => { if (G.state !== 'play') return; OW.ring(p.x, p.y, 85, '#fff0a0'); for (const e of OW.nearEnemies(p.x, p.y, 90)) OW.hitEnemy(e, dmg, { school: 'divine', src: 'spell' }); }, k * 150);
+    p.hp = Math.min(S.maxHp, p.hp + S.maxHp * 0.04);
+  };
+  OW.activateRace = () => {
+    const G = OW.G, p = G.player, R = OW.RACES[p.race];
+    if (!R.ability) return;
+    if (p.rab.cd > 0) { OW.hint(`${R.ability.name} on cooldown (${Math.ceil(p.rab.cd)}s)`); return; }
+    p.rab.t = R.ability.dur; p.rab.cd = R.ability.cd;
+    if (p.race === 'human') {
+      OW.recalc(p);
+      const top = A.filter((k) => k !== 'luck').sort((a, b) => p.S.A[b] - p.S.A[a]).slice(0, 2);
+      p.hb = { stats: top };
+    }
+    OW.recalc(p); OW.msg(R.ability.name.toUpperCase() + '!', '#ff8040'); OW.ring(p.x, p.y, 50, '#ff8040');
+  };
+  // ----- per-frame -----
+  OW.updatePlayer = (dt, inp) => {
+    const G = OW.G, p = G.player, S = p.S, w = G.world;
+    for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
+    p.invuln = Math.max(0, p.invuln - dt); p.hitFlash = Math.max(0, p.hitFlash - dt);
+    if (p.rab.cd > 0) p.rab.cd -= dt;
+    if (p.rab.t > 0) { p.rab.t -= dt; if (p.rab.t <= 0) { p.hb = null; OW.recalc(p); } }
+    for (let i = p.buffs.length - 1; i >= 0; i--) { p.buffs[i].t -= dt; if (p.buffs[i].t <= 0) { p.buffs.splice(i, 1); OW.recalc(p); } }
+    if (p.haste > 0) { p.haste -= dt; if (p.haste <= 0) OW.recalc(p); }
+    if (p.harvest > 0) { p.harvestT -= dt; if (p.harvestT <= 0) p.harvest = 0; }
+    G.recalcT -= dt; if (G.recalcT <= 0) { G.recalcT = 0.5; OW.recalc(p); }
+    // regen
+    p.hp = Math.min(S.maxHp, p.hp + (S.hpRegen + S.maxHp * 0.002) * dt);
+    p.mana = Math.min(S.maxMana, p.mana + S.manaRegen * dt);
+    p.faith = Math.min(S.maxFaith, p.faith + S.faithRegen * dt);
+    // movement
+    let mx = (inp.d ? 1 : 0) - (inp.a ? 1 : 0), my = (inp.s ? 1 : 0) - (inp.w ? 1 : 0);
+    const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
+    if (inp.space && p.roll <= 0 && p.stam >= 25 && (ml || true)) {
+      p.stam -= 25; p.roll = 0.3; p.invuln = Math.max(p.invuln, 0.3); p.stamDelay = 0.6;
+      p.rollDx = ml ? mx : Math.cos(p.aim); p.rollDy = ml ? my : Math.sin(p.aim);
+    }
+    inp.space = false;
+    if (p.pull && p.pull.t > 0) { p.pull.t -= dt; const pa = Math.atan2(p.pull.y - p.y, p.pull.x - p.x); w.move(p, Math.cos(pa) * 260 * dt, Math.sin(pa) * 260 * dt, 5); }
+    let sp = S.move * w.slow(p.x, p.y);
+    if (p.roll > 0) { p.roll -= dt; w.move(p, p.rollDx * 190 * dt, p.rollDy * 190 * dt, 5); }
+    else {
+      const sprint = inp.shift && ml && p.stam > 0;
+      if (sprint) { sp *= 1.5; p.stam = Math.max(0, p.stam - 18 * dt); p.stamDelay = 0.6; }
+      w.move(p, mx * sp * dt, my * sp * dt, 5);
+    }
+    p.stamDelay -= dt; if (p.stamDelay <= 0) p.stam = Math.min(S.maxStam, p.stam + S.stamRegen * dt);
+    if (ml) p.moving = true; else p.moving = false;
+    p.aim = Math.atan2(inp.my - p.y, inp.mx - p.x); p.face = Math.cos(p.aim) >= 0 ? 1 : -1;
+    if (p.swing) { p.swing.t -= dt; if (p.swing.t <= 0) p.swing = null; }
+    if (inp.attack) OW.tryAttack();
+    if (inp.arcane) OW.castArcane();
+    if (inp.nova) { OW.castNova(); inp.nova = false; }
+    if (inp.race) { OW.activateRace(); inp.race = false; }
+  };
+  // ----- equipment -----
+  OW.freeSlot = (p) => p.inv.indexOf(null);
+  OW.equip = (p, i) => {
+    const it = p.inv[i]; if (!it) return;
+    const eq = p.eq; let put = (cb) => { p.inv[i] = null; cb(); };
+    const swapTo = (cur, setter) => { p.inv[i] = cur || null; setter(it); };
+    if (it.slot === 'ring') {
+      let r = eq.rings.indexOf(null); if (r < 0) r = 0;
+      swapTo(eq.rings[r], (x) => (eq.rings[r] = x));
+    } else if (it.slot === 'main') {
+      if (it.hands === 1 && eq.main && eq.main.hands === 1 && !eq.off) { p.inv[i] = null; eq.off = it; }
+      else {
+        if (it.hands === 2 && eq.off) { const f = OW.freeSlot(p); if (f < 0 && !(p.inv[i] === it && !eq.main)) { OW.hint('Inventory full — cannot unequip off-hand'); return; } if (f >= 0) { p.inv[f] = eq.off; eq.off = null; } }
+        swapTo(eq.main, (x) => (eq.main = x));
+      }
+    } else if (it.slot === 'off') {
+      if (eq.main && eq.main.hands === 2) { OW.hint('Two-handed weapon equipped'); return; }
+      swapTo(eq.off, (x) => (eq.off = x));
+    } else swapTo(eq[it.slot], (x) => (eq[it.slot] = x));
+    OW.recalc(p);
+  };
+  OW.unequip = (p, slot, ri) => {
+    const f = OW.freeSlot(p); if (f < 0) { OW.hint('Inventory full'); return; }
+    if (slot === 'rings') { p.inv[f] = p.eq.rings[ri]; p.eq.rings[ri] = null; } else { p.inv[f] = p.eq[slot]; p.eq[slot] = null; }
+    OW.recalc(p);
+  };
+})();

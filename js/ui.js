@@ -1,0 +1,194 @@
+// Hollowfall - UI: intro, race select, HUD, inventory, attributes, forge
+(function () {
+  const OW = window.OW, $ = (s) => document.querySelector(s);
+  const UI = (OW.UI = { invDirty: true, forge: [null, null], mini: null });
+  const EQ_LAYOUT = [['helm', 0], ['amulet', 0], ['shoulder', 0], ['chest', 0], ['main', 0], ['off', 0], ['pants', 0], ['boots', 0], ['artifact', 0], ['ring', 0], ['ring', 1], ['ring', 2], ['ring', 3]];
+  const SLOT_LABEL = { helm: 'Helm', amulet: 'Amulet', shoulder: 'Shoulders', chest: 'Chest', main: 'Main Hand', off: 'Off Hand', pants: 'Pants', boots: 'Boots', artifact: 'Artifact', ring: 'Ring' };
+
+  OW.msg = (text, col) => {
+    const box = $('#msgs'); if (!box) return;
+    const d = document.createElement('div'); d.textContent = text; d.style.color = col || '#fff'; box.appendChild(d);
+    while (box.children.length > 5) box.firstChild.remove();
+    setTimeout(() => d.remove(), 4500);
+  };
+  let hintT = 0;
+  OW.hint = (text) => { const h = $('#hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => (h.style.opacity = 0), 1600); };
+
+  UI.init = () => {
+    $('#hud').innerHTML = `
+    <div id="bars">
+      <div class="lvl"><span id="lvl">Lv 1</span> <span id="pts"></span></div>
+      <div class="bar hp"><i id="b-hp"></i><b id="t-hp"></b></div>
+      <div class="bar mp"><i id="b-mp"></i><b id="t-mp"></b></div>
+      <div class="bar fa"><i id="b-fa"></i><b id="t-fa"></b></div>
+      <div class="bar st"><i id="b-st"></i><b id="t-st"></b></div>
+      <div class="bar xp"><i id="b-xp"></i><b id="t-xp"></b></div>
+      <div id="buffs"></div>
+    </div>
+    <div id="clock"><div id="time">0:00</div><div id="next"></div></div>
+    <div id="boss" class="hidden"><div id="bname"></div><div class="bar bh"><i id="b-bh"></i><i id="b-bs"></i></div><div id="binfo"></div></div>
+    <div id="msgs"></div><div id="hint"></div><div id="prompt"></div>
+    <div id="side"><canvas id="mini" width="120" height="120"></canvas><div id="biome"></div></div>
+    <div id="abil"></div>
+    <div id="blind" class="hidden"></div>`;
+  };
+  UI.showIntro = () => {
+    $('#screen').className = ''; $('#screen').innerHTML = `
+    <div class="card wide"><h1>HOLLOWFALL</h1><h2>Survive the dark. Grow stronger. Everything else is trying to kill you.</h2>
+    <div class="two">
+      <div><h3>Controls</h3><ul class="keys">
+        <li><kbd>W A S D</kbd> Move</li><li><kbd>Shift</kbd> Sprint (stamina)</li><li><kbd>Space</kbd> Dodge roll (stamina, brief invulnerability)</li>
+        <li><kbd>Mouse</kbd> Aim · <kbd>Left click</kbd> Attack (hold)</li><li><kbd>Q</kbd> / <kbd>Right click</kbd> Arcane Bolt (mana)</li>
+        <li><kbd>E</kbd> Holy Nova (faith)</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact: chests, shrines, altars</li>
+        <li><kbd>Tab</kbd> Inventory, equipment &amp; attributes (pauses)</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
+      <div><h3>How it works</h3><ul class="tips">
+        <li>Enemies grow stronger the <b>longer you survive</b> — not with your level.</li>
+        <li><span style="color:#ffd820">Yellow-outlined elites</span> arrive every 5 minutes; <span style="color:#30e0ff">cyan-outlined bosses</span> every 10. Both drop much more XP and loot.</li>
+        <li>Each level gives <b>3 attribute points</b> — spend them in the inventory screen (Tab).</li>
+        <li>Hover any item or attribute for a tooltip. Click an item to equip it, right-click to discard.</li>
+        <li>Explore: chests, shrines (temporary buffs), altars and secrets (permanent buffs).</li>
+        <li>If you die, you start over.</li></ul></div>
+    </div><button class="btn" id="go">Choose your race ▸</button></div>`;
+    $('#go').onclick = UI.showRace;
+  };
+  UI.showRace = () => {
+    const st = (r) => OW.ATTRS.map((k) => `<span style="color:${OW.ATTR[k].color}">${OW.ATTR[k].name.slice(0, 3).toUpperCase()} ${r.base[k]}</span>`).join(' · ');
+    let best = ''; try { best = localStorage.getItem('hollowfall_best'); } catch (e) {}
+    $('#screen').innerHTML = `<div class="card wide"><h1>Choose your race</h1>${best ? `<h2>Best survival: ${OW.time(+best)}</h2>` : ''}<div class="races">` +
+      Object.entries(OW.RACES).map(([id, r]) => `<div class="race" data-r="${id}"><h3 style="color:${r.color}">${r.name}</h3><p>${r.blurb}</p><div class="rs">${st(r)}</div>
+      <p class="dim">Move speed ×${r.speed} · Health ×${r.hpMul}</p>
+      <p class="ab"><b>${r.ability ? r.ability.name + ' [R]' : r.passive.name}</b><br>${r.ability ? r.ability.desc : r.passive.desc}</p>
+      <button class="btn">Play ${r.name}</button></div>`).join('') + `</div></div>`;
+    document.querySelectorAll('.race').forEach((el) => (el.onclick = () => OW.startGame(el.dataset.r)));
+  };
+  UI.hideScreen = () => { $('#screen').className = 'hidden'; $('#screen').innerHTML = ''; };
+  UI.showDeath = (G) => {
+    const p = G.player; let best = 0;
+    try { best = +localStorage.getItem('hollowfall_best') || 0; if (G.time > best) { best = G.time; localStorage.setItem('hollowfall_best', Math.floor(G.time)); } } catch (e) {}
+    $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1 class="red">YOU DIED</h1>
+    <div class="sum"><div>Survived <b>${OW.time(G.time)}</b></div><div>Level <b>${p.level}</b></div><div>Monsters slain <b>${p.kills}</b></div><div>Bosses defeated <b>${p.bossKills}</b></div><div class="dim">Best: ${OW.time(best)}</div></div>
+    <button class="btn" id="again">Try again ▸</button></div>`;
+    $('#again').onclick = UI.showRace;
+  };
+  UI.showPause = () => { $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p></div>`; };
+
+  // ---------- HUD ----------
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.style.width = Math.max(0, Math.min(100, v * 100)) + '%'; };
+  const txt = (id, t) => { const e = document.getElementById(id); if (e && e.textContent !== t) e.textContent = t; };
+  let abilKey = '';
+  UI.updateHud = () => {
+    const G = OW.G, p = G.player, S = p.S;
+    set('b-hp', p.hp / S.maxHp); set('b-mp', p.mana / S.maxMana); set('b-fa', p.faith / S.maxFaith); set('b-st', p.stam / S.maxStam); set('b-xp', p.xp / p.xpNext);
+    txt('t-hp', `${Math.ceil(p.hp)} / ${Math.ceil(S.maxHp)}`); txt('t-mp', `${Math.floor(p.mana)} / ${Math.floor(S.maxMana)}`); txt('t-fa', `${Math.floor(p.faith)} / ${Math.floor(S.maxFaith)}`);
+    txt('t-st', `${Math.floor(p.stam)}`); txt('t-xp', `${OW.fmt(p.xp)} / ${OW.fmt(p.xpNext)}`);
+    txt('lvl', `Lv ${p.level} ${OW.RACES[p.race].name}`); txt('pts', p.points ? `+${p.points} pts [TAB]` : '');
+    txt('time', OW.time(G.time));
+    const nx = G.nextEvent - G.time, k = G.eventIdx + 1;
+    txt('next', `Danger ${G.danger} · ${k % 2 === 0 ? 'Boss' : 'Elites'} in ${OW.time(nx)}`);
+    const b = G.boss, bb = $('#boss');
+    if (b) {
+      bb.className = ''; txt('bname', b.name + (b.enraged ? ' — ENRAGED' : '') + (b.berserk ? ' — BERSERK' : ''));
+      set('b-bh', b.hp / b.maxHp); set('b-bs', b.shield > 0 ? b.shield / b.maxHp : 0);
+      txt('binfo', (b.castT > 0 && b.cast ? '⚔ ' + b.cast + ' · ' : '') + (b.berserk ? '' : `Berserk in ${OW.time(Math.max(0, b.bd.berserk - b.fight))}`));
+      bb.classList.toggle('rage', b.enraged);
+    } else bb.className = 'hidden';
+    const R = OW.RACES[p.race];
+    const cdTxt = (t) => (t > 0 ? Math.ceil(t) + 's' : 'RDY');
+    const key = [Math.ceil(p.cd.arc * 2), Math.ceil(p.cd.nova), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
+    if (key !== abilKey) {
+      abilKey = key;
+      $('#abil').innerHTML = `<div class="ab"><kbd>Q</kbd>Arcane<br>8 mana</div><div class="ab ${p.cd.nova > 0 ? 'cd' : ''}"><kbd>E</kbd>Nova<br>${p.cd.nova > 0 ? cdTxt(p.cd.nova) : '20 faith'}</div>` +
+        (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><kbd>R</kbd>${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</div>` : `<div class="ab on">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</div>`);
+      $('#buffs').innerHTML = p.buffs.map((x) => `<span style="border-color:${x.col}">${x.name} ${Math.ceil(x.t)}s</span>`).join('') + (p.harvest ? `<span>Souls ×${p.harvest}</span>` : '');
+    }
+    $('#blind').className = G.blind > 0 ? '' : 'hidden';
+  };
+  UI.drawMini = (big) => {
+    const G = OW.G, p = G.player, w = G.world, c = big ? $('#bigmap') : $('#mini'), g = c.getContext('2d');
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    if (big) { g.drawImage(UI.mini, 0, 0, c.width, c.height); const k = c.width / w.W; g.fillStyle = '#fff'; g.fillRect(p.x / 16 * k - 2, p.y / 16 * k - 2, 4, 4); if (G.boss) { g.fillStyle = '#f33'; g.fillRect(G.boss.x / 16 * k - 3, G.boss.y / 16 * k - 3, 6, 6); } return; }
+    const half = 30, tx = p.x / 16, ty = p.y / 16;
+    g.drawImage(UI.mini, tx - half, ty - half, half * 2, half * 2, 0, 0, c.width, c.height);
+    g.fillStyle = '#fff'; g.fillRect(c.width / 2 - 2, c.height / 2 - 2, 4, 4);
+    if (G.boss) { const bx = (G.boss.x / 16 - tx) * 2 + c.width / 2, by = (G.boss.y / 16 - ty) * 2 + c.height / 2; g.fillStyle = '#f33'; g.fillRect(OW.clamp(bx, 2, c.width - 5), OW.clamp(by, 2, c.height - 5), 4, 4); }
+    txt('biome', w.biomeAt(p.x, p.y).name);
+  };
+  UI.reveal = () => {
+    const G = OW.G, p = G.player, g = UI.miniCtx; g.save(); g.beginPath(); g.arc(p.x / 16, p.y / 16, 10, 0, OW.TAU); g.clip(); g.drawImage(G.world.mini, 0, 0); g.restore();
+  };
+  UI.initMap = () => {
+    const c = document.createElement('canvas'); c.width = OW.G.world.W; c.height = OW.G.world.H; UI.mini = c; UI.miniCtx = c.getContext('2d'); UI.reveal();
+  };
+
+  // ---------- inventory ----------
+  const tip = () => $('#tip');
+  function slotHtml(it, attrs, label) {
+    const col = it ? OW.RARITIES[it.rar].color : '#3a3150';
+    return `<div class="slot ${it && OW.RARITIES[it.rar].anim ? 'abs' : ''}" ${attrs} style="border-color:${col};box-shadow:${it && it.rar >= 4 ? '0 0 6px ' + col : 'none'}">${it ? `<img src="${OW.icon(it)}">` : `<span class="lab">${label || ''}</span>`}</div>`;
+  }
+  UI.renderInv = () => {
+    const G = OW.G, p = G.player, S = p.S;
+    const eq = EQ_LAYOUT.map(([k, i]) => { const it = k === 'ring' ? p.eq.rings[i] : p.eq[k]; return slotHtml(it, `data-eq="${k}" data-i="${i}"`, SLOT_LABEL[k]); }).join('');
+    const attrs = OW.ATTRS.map((k) => {
+      const base = S.A[k], a = OW.ATTR[k];
+      return `<div class="arow" data-attr="${k}"><span style="color:${a.color}">${a.name}</span><b>${Math.round(base * 10) / 10}</b><button class="plus" data-add="${k}" ${p.points ? '' : 'disabled'}>+</button></div>`;
+    }).join('');
+    const luck = S.A.luck, c5 = Math.min(1, luck <= 100 ? luck * 0.005 : 0.5 + (luck - 100) * 0.0025), c25 = luck > 300 ? Math.min(0.5, (luck - 300) * 0.001) : 0;
+    const w = p.eq.main || { kind: 'fists', dmg: 3 }; const row = (a, b) => `<div class="srow"><span>${a}</span><b>${b}</b></div>`;
+    const stats = [
+      row('Health', `${Math.ceil(p.hp)}/${Math.ceil(S.maxHp)}  (+${(S.hpRegen + S.maxHp * 0.002).toFixed(1)}/s)`), row('Armor', `${Math.round(S.armor)} (${Math.round(S.dr * 100)}% reduction)`),
+      row('Mana', `${Math.floor(S.maxMana)} (+${S.manaRegen.toFixed(1)}/s)`), row('Faith', `${Math.floor(S.maxFaith)} (+${S.faithRegen.toFixed(1)}/s)`), row('Stamina', `${Math.floor(S.maxStam)} (+${S.stamRegen.toFixed(0)}/s)`),
+      row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
+      row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),
+      row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('25x XP chance', Math.round(c25 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
+      p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
+    ].join('');
+    const inv = p.inv.map((it, i) => slotHtml(it, `data-inv="${i}"`)).join('');
+    const used = p.inv.filter(Boolean).length, ad = ['Off', 'Common', 'Uncommon', 'Rare'][p.autoDiscard + 1];
+    const fs = (i) => slotHtml(UI.forge[i], `data-forge="${i}"`, 'Mythic Leg.');
+    $('#inv').innerHTML = `<div class="panel">
+      <div class="col"><h3>Equipment</h3><div class="eqgrid">${eq}</div><p class="dim">Click equipped item to unequip.<br>Two-handed weapons use both hands.</p></div>
+      <div class="col"><h3>Attributes <em>${p.points} point${p.points === 1 ? '' : 's'}</em></h3>${attrs}<h3>Stats</h3>${stats}</div>
+      <div class="col"><h3>Inventory ${used}/${OW.INV_SIZE} <button class="sm" id="sort">Sort</button> <button class="sm" id="adis">Auto-discard: ${ad}</button></h3><div class="grid">${inv}</div>
+        <h3>Absolute Forge</h3><div class="forge">${fs(0)}<span>+</span>${fs(1)}<button class="sm" id="forge">Forge</button></div>
+        <p class="dim">Shift+click two Mythic Legendary items (same slot) to forge an Absolute item. Click: equip · Right-click: discard.</p></div></div>`;
+    UI.invDirty = false;
+  };
+  UI.openInv = () => { UI.forge = [null, null]; UI.renderInv(); $('#inv').className = ''; };
+  UI.closeInv = () => { $('#inv').className = 'hidden'; tip().className = 'hidden'; };
+  UI.bindInv = () => {
+    const inv = $('#inv'), G = () => OW.G;
+    const itemOf = (el) => { const p = G().player; if (el.dataset.inv != null) return p.inv[+el.dataset.inv]; if (el.dataset.eq) return el.dataset.eq === 'ring' ? p.eq.rings[+el.dataset.i] : p.eq[el.dataset.eq]; if (el.dataset.forge != null) return UI.forge[+el.dataset.forge]; return null; };
+    inv.addEventListener('mouseover', (e) => {
+      const el = e.target.closest('[data-inv],[data-eq],[data-forge],[data-attr]'), t = tip(); if (!el) { t.className = 'hidden'; return; }
+      if (el.dataset.attr) { const a = OW.ATTR[el.dataset.attr]; t.innerHTML = `<div class="tn" style="color:${a.color}">${a.name}</div><div>${a.desc}</div>`; t.className = ''; return; }
+      const it = itemOf(el); if (!it) { t.className = 'hidden'; return; }
+      t.innerHTML = OW.tooltip(it, G().player); t.className = '';
+    });
+    inv.addEventListener('mousemove', (e) => { const t = tip(); t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 6) + 'px'; t.style.top = Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 6) + 'px'; });
+    inv.addEventListener('mouseleave', () => (tip().className = 'hidden'));
+    const refresh = () => { UI.renderInv(); tip().className = 'hidden'; };
+    inv.addEventListener('click', (e) => {
+      const p = G().player, t = e.target;
+      if (t.dataset.add) { if (p.points > 0) { p.points--; p.alloc[t.dataset.add]++; OW.recalc(p); refresh(); } return; }
+      if (t.id === 'sort') { const items = p.inv.filter(Boolean).sort((a, b) => b.rar - a.rar || a.slot.localeCompare(b.slot) || b.ilvl - a.ilvl); p.inv = items.concat(new Array(OW.INV_SIZE - items.length).fill(null)); return refresh(); }
+      if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= 2 ? -1 : p.autoDiscard + 1; return refresh(); }
+      if (t.id === 'forge') {
+        const [a, b] = UI.forge, r = OW.forge(a, b); if (r.err) { OW.hint(r.err); return; }
+        p.inv[p.inv.indexOf(a)] = null; p.inv[p.inv.indexOf(b)] = r.item; UI.forge = [null, null]; OW.msg('Forged: ' + r.item.name, '#fff'); return refresh();
+      }
+      const el = t.closest('[data-inv],[data-eq],[data-forge]'); if (!el) return;
+      if (el.dataset.forge != null) { UI.forge[+el.dataset.forge] = null; return refresh(); }
+      if (el.dataset.eq) { if (itemOf(el)) { OW.unequip(p, el.dataset.eq === 'ring' ? 'rings' : el.dataset.eq, +el.dataset.i); refresh(); } return; }
+      const i = +el.dataset.inv, it = p.inv[i]; if (!it) return;
+      if (e.shiftKey) { if (it.rar === OW.R_ML && !UI.forge.includes(it)) { const s = UI.forge[0] ? 1 : 0; UI.forge[s] = it; refresh(); } else OW.hint('Only Mythic Legendary items can be forged'); return; }
+      OW.equip(p, i); refresh();
+    });
+    inv.addEventListener('contextmenu', (e) => {
+      e.preventDefault(); const el = e.target.closest('[data-inv]'); if (!el) return;
+      const p = G().player, i = +el.dataset.inv, it = p.inv[i]; if (!it) return;
+      if (it.rar >= 3 && !confirm(`Discard ${it.name}?`)) return;
+      p.inv[i] = null; UI.forge = UI.forge.map((f) => (f === it ? null : f)); UI.renderInv(); tip().className = 'hidden';
+    });
+  };
+})();

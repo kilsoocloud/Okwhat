@@ -1,0 +1,189 @@
+// Hollowfall - enemies: time-based scaling, spawning, AI, loot, elites
+(function () {
+  const OW = window.OW;
+  // Scaling is by TIME SURVIVED only (m = minutes), never by player level
+  OW.sc = {
+    hp: (m) => 1 + 0.45 * m + 0.05 * m * m,
+    dmg: (m) => 1 + 0.12 * m + 0.008 * m * m,
+    xp: (m) => 1 + 0.4 * m + 0.04 * m * m,
+  };
+  OW.floater = (x, y, text, col, big) => { const G = OW.G; if (G.floaters.length < 80) G.floaters.push({ x, y, text, col, t: 0.8, big }); };
+  OW.ring = (x, y, r, col) => OW.G.rings.push({ x, y, r, t: 0.35, max: 0.35, col });
+  OW.burst = (x, y, n, col) => { const a = OW.G.parts; for (let i = 0; i < n && a.length < 400; i++) { const an = Math.random() * OW.TAU, s = OW.rand(20, 70); a.push({ x, y, vx: Math.cos(an) * s, vy: Math.sin(an) * s, t: OW.rand(0.3, 0.6), col }); } };
+
+  // spatial grid
+  const CELL = 32; let grid = new Map();
+  OW.rebuildGrid = () => {
+    grid = new Map();
+    for (const e of OW.G.enemies) { if (e.dead) continue; const k = Math.floor(e.x / CELL) + ',' + Math.floor(e.y / CELL); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(e); }
+  };
+  OW.nearEnemies = (x, y, r) => {
+    const out = [], c0 = Math.floor((x - r - 12) / CELL), c1 = Math.floor((x + r + 12) / CELL), r0 = Math.floor((y - r - 12) / CELL), r1 = Math.floor((y + r + 12) / CELL);
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) { const a = grid.get(cx + ',' + cy); if (a) for (const e of a) out.push(e); }
+    return out;
+  };
+
+  OW.spawnEnemy = (id, x, y, o = {}) => {
+    const G = OW.G, d = OW.ENEMIES[id], m = G.time / 60;
+    const el = !!o.elite;
+    const e = {
+      id, def: d, x, y, name: d.name, sprite: id, elite: el, boss: false,
+      maxHp: d.hp * OW.sc.hp(m) * (el ? 8 : 1), dmg: d.dmg * OW.sc.dmg(m) * (el ? 1.8 : 1), spd: d.spd * (el ? 1.1 : 1) * OW.rand(0.92, 1.08),
+      r: d.r * (el ? 1.6 : 1), xp: d.xp * OW.sc.xp(m) * (el ? 2 : 1), flash: 0, stun: 0, slow: null, dots: [], atkT: OW.rand(0, 0.5),
+      shootT: OW.rand(0.5, d.shoot ? d.shoot.cd : 1), blinkT: OW.rand(2, 5), sumT: 5, t: Math.random() * 10, dead: false, scale: el ? 2 : 1,
+    };
+    e.hp = e.maxHp;
+    G.enemies.push(e); return e;
+  };
+  function pickType(m, biome) {
+    const list = [], w = [];
+    for (const id in OW.ENEMIES) {
+      const d = OW.ENEMIES[id]; if (d.from > m) continue;
+      let wt = d.w * (biome.fav.includes(id) ? 2.5 : 1);
+      if (d.from > m - 3 && d.from > 0) wt *= 1.5; // fresh tiers appear more
+      list.push(id); w.push(wt);
+    }
+    let t = w.reduce((a, b) => a + b, 0), r = Math.random() * t;
+    for (let i = 0; i < list.length; i++) if ((r -= w[i]) < 0) return list[i];
+    return list[0];
+  }
+  function spawnPos(dMin, dMax, ghost) {
+    const G = OW.G, p = G.player;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * OW.TAU, d = OW.rand(dMin, dMax), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+      if (x < 20 || y < 20 || x > G.world.W * 16 - 20 || y > G.world.H * 16 - 20) continue;
+      if (ghost || G.world.free(x, y, 7)) return { x, y };
+    }
+    return null;
+  }
+  OW.spawnPos = spawnPos;
+  OW.updateSpawns = (dt) => {
+    const G = OW.G, m = G.time / 60, p = G.player;
+    const cap = Math.min(260, 25 + 12 * m), rate = (1.2 + 0.5 * m) * (G.boss ? 0.4 : 1);
+    G.spawnT += dt * rate;
+    while (G.spawnT >= 1) {
+      G.spawnT -= 1;
+      if (G.enemies.length >= cap) continue;
+      const id = pickType(m, G.world.biomeAt(p.x, p.y)), d = OW.ENEMIES[id], pos = spawnPos(270, 340, d.phase || d.fly);
+      if (pos) OW.spawnEnemy(id, pos.x, pos.y);
+    }
+    // scheduled events: elites every 5 min (non-boss), boss every 10 min
+    if (G.time >= G.nextEvent) {
+      const k = G.eventIdx + 1; G.eventIdx = k; G.nextEvent = (k + 1) * 300;
+      if (k % 2 === 0) OW.spawnBoss(k / 2 - 1);
+      else {
+        const n = 3 + Math.floor(m / 15); OW.msg('ELITES APPROACH!', '#ffd820');
+        for (let i = 0; i < n; i++) {
+          let id; do { id = pickType(m, G.world.biomeAt(p.x, p.y)); } while (id === 'bat');
+          const pos = spawnPos(220, 300, OW.ENEMIES[id].phase); if (pos) OW.spawnEnemy(id, pos.x, pos.y, { elite: true });
+        }
+      }
+    }
+  };
+  // ----- death & loot -----
+  OW.addDrop = (item, x, y, life) => {
+    const G = OW.G, a = Math.random() * OW.TAU, d = OW.rand(4, 20);
+    G.drops.push({ item, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, t: 0, life: life || 90 });
+  };
+  OW.killEnemy = (e) => {
+    if (e.dead) return;
+    const G = OW.G, p = G.player, S = p.S; e.dead = true; G.kills++; p.kills++;
+    const roll = OW.xpRoll(S.luck);
+    const xp = e.xp * S.xpMult * roll;
+    OW.addXp(xp);
+    OW.floater(e.x, e.y - 14, '+' + OW.fmt(xp) + ' xp', roll > 1 ? '#ffd040' : '#70d8ff', roll > 1);
+    if (roll > 1) { OW.floater(e.x, e.y - 24, `x${roll} XP!`, roll === 25 ? '#ff60ff' : '#ffd040', true); OW.burst(e.x, e.y, 14, '#ffd040'); }
+    const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 3 : 1;
+    const items = OW.lootRolls(rolls, G.danger, S.luck);
+    for (const it of items) OW.addDrop(it, e.x, e.y, e.boss ? 300 : 90);
+    OW.burst(e.x, e.y, e.boss ? 40 : 8, e.boss ? '#30e0ff' : e.elite ? '#ffd820' : '#a02020');
+    if (S.harvestV) { p.harvest = Math.min(40, p.harvest + 1); p.harvestT = 20; }
+    if (S.haste) { p.haste = 4; OW.recalc(p); }
+    if (S.explode && Math.random() < S.explode) {
+      OW.ring(e.x, e.y, 50, '#ff8030');
+      for (const t of OW.nearEnemies(e.x, e.y, 50)) if (!t.dead && t !== e) OW.dealDamage(t, Math.min(e.maxHp * 0.3, OW.wepBase(p, p.eq.main || { kind: 'fists', dmg: 3 }) * 2), false);
+    }
+    if (e.boss) OW.onBossDeath(e);
+  };
+  // ----- enemy projectiles -----
+  OW.eshot = (x, y, ang, spd, dmg, col, o = {}) => OW.G.eproj.push(Object.assign({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, dmg, col, r: 3, life: 4 }, o));
+  OW.updateEProj = (dt) => {
+    const G = OW.G, p = G.player, a = G.eproj;
+    for (let i = a.length - 1; i >= 0; i--) {
+      const s = a[i];
+      if (s.homing) { const want = Math.atan2(p.y - s.y, p.x - s.x), cur = Math.atan2(s.vy, s.vx), sp = Math.hypot(s.vx, s.vy), n = cur + OW.clamp(OW.angDiff(want, cur), -s.homing * dt, s.homing * dt); s.vx = Math.cos(n) * sp; s.vy = Math.sin(n) * sp; }
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      let dead = s.life <= 0;
+      if (!dead && OW.dist(s.x, s.y, p.x, p.y) < s.r + 5) { OW.damagePlayer(s.dmg, null); dead = true; if (s.explode) OW.ring(s.x, s.y, 14, s.col); }
+      if (dead) { if (s.onEnd) s.onEnd(s); a.splice(i, 1); }
+    }
+  };
+  // ----- AI -----
+  function step(e, dt, tx, ty, spd) {
+    const w = OW.G.world, ang = Math.atan2(ty - e.y, tx - e.x);
+    if (e.slow && e.slow.t > 0) spd *= 1 - e.slow.v;
+    const mx = Math.cos(ang) * spd * dt, my = Math.sin(ang) * spd * dt;
+    if (e.def.phase || e.def.fly) { e.x += mx; e.y += my; return; }
+    const ox = e.x, oy = e.y; w.move(e, mx, my, e.r * 0.7);
+    if (Math.abs(e.x - ox) + Math.abs(e.y - oy) < spd * dt * 0.3) { const s = e.side || (e.side = Math.random() < 0.5 ? 1 : -1); w.move(e, -Math.sin(ang) * s * spd * dt, Math.cos(ang) * s * spd * dt, e.r * 0.7); }
+  }
+  OW.updateEnemies = (dt) => {
+    const G = OW.G, p = G.player, list = G.enemies;
+    OW.rebuildGrid();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
+      if (e.dead) { list.splice(i, 1); continue; }
+      e.t += dt; e.flash = Math.max(0, e.flash - dt); e.atkT -= dt;
+      if (e.slow) { e.slow.t -= dt; if (e.slow.t <= 0) e.slow = null; }
+      for (let j = e.dots.length - 1; j >= 0; j--) { const d = e.dots[j]; d.t -= dt; e.hp -= d.dps * dt; if (d.t <= 0) e.dots.splice(j, 1); }
+      if (e.hp <= 0) { OW.killEnemy(e); continue; }
+      const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy);
+      if (e.boss) { OW.updateBoss(e, dt, dist); continue; }
+      if (dist > 720) { list.splice(i, 1); continue; }
+      if (e.stun > 0) { e.stun -= dt; continue; }
+      const d = e.def;
+      if (d.ai === 'melee') step(e, dt, p.x, p.y, e.spd);
+      else if (d.ai === 'swarm') { const a = Math.atan2(dy, dx) + Math.sin(e.t * 4) * 1.1; e.x += Math.cos(a) * e.spd * dt; e.y += Math.sin(a) * e.spd * dt; }
+      else if (d.ai === 'ranged' || d.ai === 'summoner') {
+        if (dist > d.shoot.range * 0.75) step(e, dt, p.x, p.y, e.spd);
+        else if (dist < d.shoot.range * 0.4) step(e, dt, e.x - dx, e.y - dy, e.spd * 0.8);
+        e.shootT -= dt;
+        if (e.shootT <= 0 && dist < d.shoot.range + 20) {
+          e.shootT = d.shoot.cd; const a = Math.atan2(dy, dx);
+          if (d.shoot.ring) for (let k = 0; k < d.shoot.ring; k++) OW.eshot(e.x, e.y, a + (k / d.shoot.ring) * OW.TAU, d.shoot.spd, e.dmg * 0.6, d.shoot.col, { life: 2.5 });
+          else OW.eshot(e.x, e.y, a, d.shoot.spd, e.dmg, d.shoot.col);
+        }
+        if (d.ai === 'summoner') { e.sumT -= dt; if (e.sumT <= 0 && G.enemies.length < 240) { e.sumT = 8; for (let k = 0; k < 2; k++) OW.spawnEnemy('skeleton', e.x + OW.rand(-14, 14), e.y + OW.rand(-14, 14)); OW.burst(e.x, e.y, 8, '#a060ff'); } }
+      } else if (d.ai === 'blink') {
+        step(e, dt, p.x, p.y, e.spd); e.blinkT -= dt;
+        if (e.blinkT <= 0 && dist > 80) { e.blinkT = OW.rand(3, 5); const a = Math.random() * OW.TAU; OW.burst(e.x, e.y, 6, '#8080c0'); e.x = p.x + Math.cos(a) * 60; e.y = p.y + Math.sin(a) * 60; OW.burst(e.x, e.y, 6, '#8080c0'); }
+      }
+      // separation
+      for (const o of OW.nearEnemies(e.x, e.y, e.r * 2)) {
+        if (o === e || o.dead || o.boss) continue;
+        const ox = e.x - o.x, oy = e.y - o.y, dd = Math.hypot(ox, oy), min = (e.r + o.r) * 0.9;
+        if (dd > 0 && dd < min) { const f = ((min - dd) / min) * 30 * dt; const nx = e.x + (ox / dd) * f, ny = e.y + (oy / dd) * f; if (e.def.phase || e.def.fly || G.world.free(nx, ny, e.r * 0.6)) { e.x = nx; e.y = ny; } }
+      }
+      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = 0.9; OW.damagePlayer(e.dmg, e); }
+    }
+  };
+  // ----- ground items -----
+  OW.updateDrops = (dt) => {
+    const G = OW.G, p = G.player, a = G.drops, rad = 24 * p.S.magnet;
+    for (let i = a.length - 1; i >= 0; i--) {
+      const d = a[i]; d.t += dt;
+      if (d.t > d.life) { a.splice(i, 1); continue; }
+      const dist = OW.dist(d.x, d.y, p.x, p.y);
+      if (dist < rad * 2.2 && d.t > 0.3) { d.x += ((p.x - d.x) / dist) * 90 * dt; d.y += ((p.y - d.y) / dist) * 90 * dt; }
+      if (dist < 12 && d.t > 0.3) {
+        const it = d.item;
+        if (it.rar <= p.autoDiscard) { a.splice(i, 1); continue; }
+        const f = OW.freeSlot(p);
+        if (f < 0) { if (!G.fullWarn || G.time - G.fullWarn > 4) { OW.hint('Inventory full!'); G.fullWarn = G.time; } continue; }
+        p.inv[f] = it; a.splice(i, 1);
+        if (it.rar >= 3) OW.msg(`${OW.RARITIES[it.rar].name} found: ${it.name}`, OW.RARITIES[it.rar].color);
+        if (OW.UI) OW.UI.invDirty = true;
+      }
+    }
+  };
+})();
