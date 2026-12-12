@@ -21,7 +21,7 @@
     p.xpNext = OW.xpNeed(1);
     return p;
   };
-  OW.xpNeed = (l) => Math.round(12 + 8 * Math.pow(l, 1.45));
+  OW.xpNeed = (l) => Math.round((12 + 8 * Math.pow(l, 1.45)) * (l > 1000 ? Math.pow(1 + (l - 1000) / 500, 1.5) : 1)); // steeper curve past level 1000
   OW.eachEq = (p, fn) => {
     for (const k of ['helm', 'shoulder', 'chest', 'pants', 'boots', 'amulet', 'main', 'off', 'artifact']) if (p.eq[k]) fn(p.eq[k]);
     p.eq.rings.forEach((r) => r && fn(r));
