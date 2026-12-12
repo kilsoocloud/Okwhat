@@ -115,12 +115,27 @@
     }
     $('#blind').className = G.blind > 0 ? '' : 'hidden';
   };
+  // item drops on the minimap: colour = rarity, size/pulse grow with tier, Epic+ pinned to the edge when off-screen
+  function miniDrops(g, c, px, py, sc, big) {
+    const now = performance.now() / 1000, list = OW.G.drops.slice().sort((a, b) => a.item.rar - b.item.rar);
+    for (const d of list) {
+      const r = d.item.rar, R = OW.RARITIES[r];
+      let x = big ? d.x / 16 * sc : (d.x / 16 - px) * sc + c.width / 2, y = big ? d.y / 16 * sc : (d.y / 16 - py) * sc + c.height / 2;
+      const sz = 2 + Math.min(r, 6) * 0.6 + (r >= 7 ? 1 : 0), m = sz / 2 + 1;
+      if (x < m || y < m || x > c.width - m || y > c.height - m) { if (r < 3) continue; x = OW.clamp(x, m, c.width - m); y = OW.clamp(y, m, c.height - m); }
+      const pulse = r >= 4 ? 1 + 0.25 * Math.sin(now * (3 + r)) : 1, s = sz * pulse;
+      if (r >= 3) { g.globalAlpha = 0.35; g.fillStyle = R.color; g.fillRect(x - s, y - s, s * 2, s * 2); g.globalAlpha = 1; }
+      g.fillStyle = '#000'; g.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
+      g.fillStyle = r === 8 ? (Math.floor(now * 6) % 2 ? '#fff' : '#9cf') : R.color; g.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+  }
   UI.drawMini = (big) => {
     const G = OW.G, p = G.player, w = G.world, c = big ? $('#bigmap') : $('#mini'), g = c.getContext('2d');
     g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
-    if (big) { g.drawImage(UI.mini, 0, 0, c.width, c.height); const k = c.width / w.W; g.fillStyle = '#fff'; g.fillRect(p.x / 16 * k - 2, p.y / 16 * k - 2, 4, 4); if (G.boss) { g.fillStyle = '#f33'; g.fillRect(G.boss.x / 16 * k - 3, G.boss.y / 16 * k - 3, 6, 6); } return; }
+    if (big) { g.drawImage(UI.mini, 0, 0, c.width, c.height); const k = c.width / w.W; miniDrops(g, c, 0, 0, k, true); g.fillStyle = '#fff'; g.fillRect(p.x / 16 * k - 2, p.y / 16 * k - 2, 4, 4); if (G.boss) { g.fillStyle = '#f33'; g.fillRect(G.boss.x / 16 * k - 3, G.boss.y / 16 * k - 3, 6, 6); } return; }
     const half = 30, tx = p.x / 16, ty = p.y / 16;
     g.drawImage(UI.mini, tx - half, ty - half, half * 2, half * 2, 0, 0, c.width, c.height);
+    miniDrops(g, c, tx, ty, 2, false);
     g.fillStyle = '#fff'; g.fillRect(c.width / 2 - 2, c.height / 2 - 2, 4, 4);
     if (G.boss) { const bx = (G.boss.x / 16 - tx) * 2 + c.width / 2, by = (G.boss.y / 16 - ty) * 2 + c.height / 2; g.fillStyle = '#f33'; g.fillRect(OW.clamp(bx, 2, c.width - 5), OW.clamp(by, 2, c.height - 5), 4, 4); }
     txt('biome', w.biomeAt(p.x, p.y).name);
