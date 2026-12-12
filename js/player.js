@@ -219,13 +219,14 @@
     const d = OW.WEAPONS[w.kind] || OW.WEAPONS.fists, S = p.S;
     let dmg = OW.wepBase(p, w) * mult;
     if (d.cls === 'melee') {
+      const arcW = Math.min(OW.TAU, d.arc * (1 + 0.07 * (w.rar || 0)));
       if (mult >= 1) OW.sfx('swing');
-      if (mult >= 1) p.swing = { t: 0.16, ang, arc: d.arc, range: d.range, kind: w.kind };
+      if (mult >= 1) p.swing = { t: 0.16, ang, arc: arcW, range: d.range, kind: w.kind };
       for (const e of OW.nearEnemies(p.x, p.y, d.range + 14)) {
         if (e.dead) continue;
         const dd = OW.dist(p.x, p.y, e.x, e.y);
         if (dd > d.range + e.r) continue;
-        if (dd > 12 && Math.abs(OW.angDiff(Math.atan2(e.y - p.y, e.x - p.x), ang)) > d.arc / 2) continue;
+        if (dd > 12 && Math.abs(OW.angDiff(Math.atan2(e.y - p.y, e.x - p.x), ang)) > arcW / 2) continue;
         OW.hitEnemy(e, dmg, { school: 'phys', src: 'weapon', stun: d.stun });
       }
       return;
