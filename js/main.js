@@ -12,7 +12,7 @@
     const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], booms: [], fires: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
     const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
     UI.initMap(); UI.hideScreen(); $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
-    UI.invDirty = true; OW.msg(`You are an ${race === 'human' ? 'Human' : OW.RACES[race].name}. Survive.`, '#ddd'); OW.msg('Explore the ruins nearby — shrines and chests await. Tab = inventory', '#aaa');
+    UI.invDirty = true; OW.msg(`You are ${race === 'human' ? 'a' : 'an'} ${OW.RACES[race].name}. Survive.`, '#ddd'); OW.msg('Explore the ruins nearby — shrines and chests await. Tab = inventory', '#aaa');
   };
   OW.gameOver = () => { const G = OW.G; if (G.state === 'dead') return; G.state = 'dead'; OW.sfx('death'); $('#hud').className = 'hidden'; UI.showDeath(G); };
 
@@ -93,9 +93,15 @@
   }
 
   // ---------- render ----------
-  const SHADOW = 'rgba(0,0,0,.35)';
+  const R2 = (v) => Math.round(v * 2) / 2;
+  // soft two-layer drop shadow (light from upper-left). Not used for enemy projectiles.
+  function shadow(x, y, rx, ry, a) {
+    g.fillStyle = `rgba(0,0,0,${a * 0.5})`; g.beginPath(); g.ellipse(x + rx * 0.2, y, rx * 1.2, ry * 1.3, 0, 0, OW.TAU); g.fill();
+    g.fillStyle = `rgba(0,0,0,${a})`; g.beginPath(); g.ellipse(x + rx * 0.2, y, rx * 0.85, ry * 0.85, 0, 0, OW.TAU); g.fill();
+  }
   function drawProp(pr, x, y, p) {
     const t = performance.now() / 1000;
+    if (pr.t !== 'secret' && pr.t !== 'spring') shadow(x, y + (pr.t === 'chest' ? 5 : 6), 8, 3, 0.4);
     if (pr.t === 'chest') {
       const c = ['#7a5230', '#8a909c', '#d8b030'][pr.tier], d = pr.used ? 0.5 : 1; g.globalAlpha = d;
       g.fillStyle = '#1a1210'; g.fillRect(x - 6, y - 5, 12, 10); g.fillStyle = c; g.fillRect(x - 5, y - 4, 10, 8); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 5, y, 10, 1); g.fillStyle = '#e8d070'; g.fillRect(x - 1, y - 1, 2, 3);
@@ -115,9 +121,10 @@
   function render() {
     const G = OW.G, p = G.player, w = G.world, t = performance.now() / 1000;
     const sh = G.shake > 0.2 ? [OW.rand(-G.shake, G.shake), OW.rand(-G.shake, G.shake)] : [0, 0];
-    const cx = Math.round(G.cam.x + sh[0]), cy = Math.round(G.cam.y + sh[1]);
+    const cx = Math.round((G.cam.x + sh[0]) * 2) / 2, cy = Math.round((G.cam.y + sh[1]) * 2) / 2;
+    g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
     g.fillStyle = '#05040a'; g.fillRect(0, 0, VW, VH);
-    g.drawImage(w.canvas, cx, cy, VW, VH, 0, 0, VW, VH);
+    w.draw(g, cx, cy, VW, VH);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m;
     for (const pr of w.props) if (vis(pr.x, pr.y)) drawProp(pr, Math.round(pr.x - cx), Math.round(pr.y - cy), p);
     OW.drawHazards(g, cx, cy);
@@ -125,6 +132,7 @@
     for (const d of G.drops) {
       if (!vis(d.x, d.y)) continue; const r = OW.RARITIES[d.item.rar], x = Math.round(d.x - cx), y = Math.round(d.y - cy + Math.sin(t * 4 + d.x) * 1.5);
       if (d.item.rar >= 3) { g.fillStyle = r.color; g.globalAlpha = 0.25; g.fillRect(x - 1, y - 18, 2, 18); g.globalAlpha = 1; }
+      shadow(x, Math.round(d.y - cy) + 4, 4.5, 1.7, 0.38);
       g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); g.fillStyle = r.anim ? `hsl(${(t * 200) % 360},100%,70%)` : r.color; g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 2, y - 2, 2, 2);
       if (d.t > d.life - 8 && Math.floor(t * 4) % 2) { g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); }
     }
@@ -133,21 +141,21 @@
     for (const e of G.enemies) if (!e.dead && vis(e.x, e.y, 60)) ents.push(e);
     ents.push(p); ents.sort((a, b) => a.y - b.y);
     for (const e of ents) {
-      const x = Math.round(e.x - cx), y = Math.round(e.y - cy);
+      const x = R2(e.x - cx), y = R2(e.y - cy);
       if (e === p) { drawPlayer(x, y); continue; }
       if (e.hidden > 0) continue;
       const v = e.boss ? 'b' : e.elite ? 'e' : e.flash > 0 ? 'h' : '', s = OW.spr(e.sprite, v);
-      g.fillStyle = SHADOW; g.beginPath(); g.ellipse(x, y + e.r * 0.8, e.r * 0.9, e.r * 0.35, 0, 0, OW.TAU); g.fill();
+      shadow(x, y + e.r * 0.8 + (e.def.fly ? 5 : 0), e.r * (e.boss ? 1.15 : 0.95), e.r * 0.38, e.def.fly ? 0.22 : 0.38);
       if (e.boss && e.enraged) { g.fillStyle = 'rgba(255,30,30,' + (0.12 + 0.08 * Math.sin(t * 8)) + ')'; g.beginPath(); g.arc(x, y, e.r * 2.2, 0, OW.TAU); g.fill(); }
       else if (e.elite) { g.fillStyle = 'rgba(255,216,32,' + (0.08 + 0.05 * Math.sin(t * 5)) + ')'; g.beginPath(); g.arc(x, y, e.r * 1.6, 0, OW.TAU); g.fill(); }
       if (e.def.phase && !e.boss) g.globalAlpha = 0.7; if (e.stun > 0) g.globalAlpha = 0.6;
       const bob = e.def.fly ? Math.sin(e.t * 8) * 2 : 0, face = e.x > G.player.x ? -1 : 1;
-      g.save(); g.translate(x, Math.round(y - s.height / 2 + bob)); g.scale(face, 1); g.drawImage(s, -s.width / 2, 0); g.restore(); g.globalAlpha = 1;
+      const sw = s.width / 2, sh2 = s.height / 2; g.save(); g.translate(x, R2(y - sh2 / 2 + bob)); g.scale(face, 1); g.drawImage(s, -sw / 2, 0, sw, sh2); g.restore(); g.globalAlpha = 1;
       if (e.boss && e.shield > 0) { g.strokeStyle = '#88aaff'; g.globalAlpha = 0.6 + 0.3 * Math.sin(t * 6); g.lineWidth = 2; g.beginPath(); g.arc(x, y, e.r * 1.5, 0, OW.TAU); g.stroke(); g.globalAlpha = 1; }
       if (!e.boss && (e.elite || e.hp < e.maxHp)) { const bw = Math.max(12, e.r * 2); g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, y - e.r - 9, bw + 2, 4); g.fillStyle = e.elite ? '#ffd820' : '#c02828'; g.fillRect(x - bw / 2, y - e.r - 8, bw * (e.hp / e.maxHp), 2); }
     }
     for (const s of G.eproj) { const x = s.x - cx, y = s.y - cy; g.fillStyle = s.col; g.globalAlpha = 0.35; g.beginPath(); g.arc(x, y, s.r + 2, 0, OW.TAU); g.fill(); g.globalAlpha = 1; g.fillStyle = s.col; g.fillRect(x - s.r / 2, y - s.r / 2, s.r, s.r); g.fillStyle = '#fff'; g.fillRect(x - 1, y - 1, 2, 2); }
-    for (const s of G.pproj) { const x = s.x - cx, y = s.y - cy; g.fillStyle = s.col; g.globalAlpha = 0.4; g.fillRect(x - 3, y - 3, 6, 6); g.globalAlpha = 1; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    for (const s of G.pproj) { const x = s.x - cx, y = s.y - cy; shadow(x, y + 7, 3, 1.3, 0.3); g.fillStyle = s.col; g.globalAlpha = 0.4; g.fillRect(x - 3, y - 3, 6, 6); g.globalAlpha = 1; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
     for (const b of G.beams) { g.strokeStyle = b.col; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x1 - cx, b.y1 - cy); g.lineTo(b.x2 - cx, b.y2 - cy); g.stroke(); }
     for (const r of G.rings) { g.strokeStyle = r.col; g.globalAlpha = r.t / r.max; g.lineWidth = 2; g.beginPath(); g.arc(r.x - cx, r.y - cy, r.r * (1 - r.t / r.max * 0.6), 0, OW.TAU); g.stroke(); g.globalAlpha = 1; }
     for (const q of G.parts) { g.fillStyle = q.col; g.fillRect(Math.round(q.x - cx), Math.round(q.y - cy), 2, 2); }
@@ -163,14 +171,14 @@
     const hr = p.hp / p.S.maxHp; if (hr < 0.35) { const gr = g.createRadialGradient(VW / 2, VH / 2, 90, VW / 2, VH / 2, 280); gr.addColorStop(0, 'rgba(120,0,0,0)'); gr.addColorStop(1, `rgba(150,0,0,${(0.35 - hr) * 1.4})`); g.fillStyle = gr; g.fillRect(0, 0, VW, VH); }
   }
   function drawPlayer(x, y) {
-    const G = OW.G, p = G.player, s = OW.playerSprite(p.race), t = performance.now() / 1000;
-    g.fillStyle = SHADOW; g.beginPath(); g.ellipse(x, y + 6, 6, 2.5, 0, 0, OW.TAU); g.fill();
+    const G = OW.G, p = G.player, t = performance.now() / 1000, s = OW.playerSprite(p, p.moving ? 1 + (Math.floor(t * 8) % 2) : 0);
+    shadow(x, y + 6, 7, 2.8, 0.42);
     if (p.invuln > 0 && p.roll <= 0 && Math.floor(t * 20) % 2) g.globalAlpha = 0.5;
     if (p.roll > 0) g.globalAlpha = 0.6;
     if (p.rab.t > 0) { g.fillStyle = p.race === 'orc' ? 'rgba(255,60,30,.25)' : 'rgba(255,230,120,.25)'; g.beginPath(); g.arc(x, y, 11 + Math.sin(t * 10), 0, OW.TAU); g.fill(); }
-    const bob = p.moving ? Math.abs(Math.sin(t * 12)) * -1.5 : 0;
-    g.save(); g.translate(x, Math.round(y - 4 + bob)); g.scale(p.face, 1); g.drawImage(s, -4, -4); g.restore();
-    if (p.hitFlash > 0) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 4, y - 8, 8, 8); } g.globalAlpha = 1;
+    const bob = p.moving ? Math.abs(Math.sin(t * 12)) * -1 : 0;
+    g.save(); g.translate(x, R2(y + 6 + bob)); g.scale(p.face, 1); g.drawImage(s, -s.width / 4, -s.height / 2, s.width / 2, s.height / 2); g.restore();
+    if (p.hitFlash > 0) { g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(x - 5, y - 8, 10, 14); } g.globalAlpha = 1;
     const w = p.eq.main && OW.WEAPONS[p.eq.main.kind];
     if (p.swing) { const sw = p.swing; g.strokeStyle = '#fff'; g.globalAlpha = sw.t / 0.16; g.lineWidth = 2; g.beginPath(); g.arc(x, y, sw.range * 0.85, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.lineWidth = 1; g.strokeStyle = '#9ac'; g.beginPath(); g.arc(x, y, sw.range * 0.65, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.globalAlpha = 1; }
     if (p.S.frostAura || p.S.fireAura) { g.strokeStyle = p.S.fireAura ? 'rgba(255,120,40,.4)' : 'rgba(120,200,255,.4)'; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.arc(x, y, 70, 0, OW.TAU); g.stroke(); g.setLineDash([]); }
@@ -189,7 +197,7 @@
       for (const s of G.pproj) L(s.x - cx, s.y - cy, 22, 0.6);
       for (const b of G.booms) L(b.x - cx, b.y - cy, b.r * 1.6, 0.7);
     }
-    g.drawImage(light, 0, 0);
+    g.imageSmoothingEnabled = true; g.drawImage(light, 0, 0, VW, VH); g.imageSmoothingEnabled = false;
   }
 
   // ---------- loop ----------

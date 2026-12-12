@@ -114,34 +114,69 @@
     scatter(18, (x, y) => props.push({ t: 'altar', x, y, alt: OW.pick(ALT) }), 14);
     scatter(10, (x, y) => props.push({ t: 'secret', x, y }), 20);
     scatter(14, (x, y, b) => { if (b === 1 || b === 2) props.push({ t: 'spring', x, y }); }, 12);
-    // ---- pre-render ----
-    const cv = document.createElement('canvas'); cv.width = W * T; cv.height = H * T;
-    const g = cv.getContext('2d');
+    // ---- minimap image ----
     const mini = document.createElement('canvas'); mini.width = W; mini.height = H;
-    const mg = mini.getContext('2d');
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const t = tiles[idx(x, y)], c = COL[t], px = x * T, py = y * T;
-      g.fillStyle = c[0]; g.fillRect(px, py, T, T);
-      for (let k = 0; k < 6; k++) { g.fillStyle = c[1 + (rng() < 0.5 ? 0 : 1)]; g.fillRect(px + Math.floor(rng() * 14), py + Math.floor(rng() * 14), 2, 1 + (rng() < 0.3 ? 1 : 0)); }
-      if (t === TL.WALL) { g.fillStyle = c[1]; g.fillRect(px, py, T, 4); g.fillStyle = c[2]; g.fillRect(px, py + 12, T, 4); g.fillRect(px + 7, py + 4, 1, 8); }
-      if (t === TL.BRIDGE) { g.fillStyle = c[2]; for (let k = 0; k < T; k += 4) g.fillRect(px, py + k, T, 1); }
-      if (t === TL.RUIN) { g.fillStyle = c[2]; g.fillRect(px, py + 8, T, 1); g.fillRect(px + 8, py, 1, T); }
-      if (t === TL.DEEP || t === TL.SHALLOW) { g.fillStyle = c[1]; g.fillRect(px + ((x * 5 + y * 3) % 10), py + ((x + y * 7) % 12), 4, 1); }
-      mg.fillStyle = MINI[t]; mg.fillRect(x, y, 1, 1);
-    }
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const o = obj[idx(x, y)]; if (!o) continue;
-      const px = x * T, py = y * T;
-      if (o === OB.TREE) { g.fillStyle = '#3a2616'; g.fillRect(px + 6, py + 8, 4, 8); g.fillStyle = '#143a1e'; g.fillRect(px + 1, py - 4, 14, 12); g.fillStyle = '#1c5028'; g.fillRect(px + 3, py - 6, 10, 6); g.fillStyle = '#0e2a16'; g.fillRect(px + 2, py + 4, 12, 3); }
-      else if (o === OB.PINE) { g.fillStyle = '#3a2616'; g.fillRect(px + 7, py + 10, 2, 6); g.fillStyle = '#1c4a3a'; g.fillRect(px + 3, py + 4, 10, 6); g.fillRect(px + 5, py - 2, 6, 6); g.fillStyle = '#dfe8f0'; g.fillRect(px + 4, py + 4, 3, 1); g.fillRect(px + 6, py - 2, 3, 1); }
-      else if (o === OB.DEAD) { g.fillStyle = '#4a3a2c'; g.fillRect(px + 7, py - 2, 2, 16); g.fillRect(px + 3, py + 2, 5, 1); g.fillRect(px + 9, py + 4, 4, 1); g.fillRect(px + 3, py, 1, 3); }
-      else if (o === OB.BOULDER) { g.fillStyle = '#5a5850'; g.fillRect(px + 2, py + 4, 12, 10); g.fillStyle = '#76746a'; g.fillRect(px + 3, py + 4, 8, 3); g.fillStyle = '#34322c'; g.fillRect(px + 2, py + 11, 12, 3); }
-      else if (o === OB.BUSH) { g.fillStyle = '#254a24'; g.fillRect(px + 3, py + 8, 10, 6); g.fillStyle = '#2f5a2c'; g.fillRect(px + 4, py + 7, 6, 3); }
-      else if (o === OB.SHROOM) { g.fillStyle = '#7a3a8a'; g.fillRect(px + 5, py + 8, 6, 3); g.fillStyle = '#d8d0c0'; g.fillRect(px + 7, py + 11, 2, 3); g.fillStyle = '#c0a0d8'; g.fillRect(px + 6, py + 8, 1, 1); }
-      else if (o === OB.PILLAR) { g.fillStyle = '#7a766e'; g.fillRect(px + 4, py + 2, 8, 12); g.fillStyle = '#9a968c'; g.fillRect(px + 4, py + 2, 3, 12); g.fillStyle = '#3e3b38'; g.fillRect(px + 3, py + 12, 10, 3); }
-    }
+    { const mg = mini.getContext('2d'); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MINI[tiles[idx(x, y)]]; mg.fillRect(x, y, 1, 1); } }
+    // ---- chunked 2x renderer (lazy + cached), with baked shadows ----
+    const CS = 16, CW = CS * T, NCX = Math.ceil(W / CS), NCY = Math.ceil(H / CS), cache = new Map();
+    const hr = (x, y, k) => { let h = Math.imul(x + 1013, 374761393) ^ Math.imul(y + 7919, 668265263) ^ Math.imul(k + 17, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const tl = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : tiles[y * W + x]);
+    const renderChunk = (ccx, ccy) => {
+      const c = document.createElement('canvas'); c.width = c.height = CW * 2;
+      const g = c.getContext('2d'); g.scale(2, 2); g.translate(-ccx * CW, -ccy * CW); g.imageSmoothingEnabled = false;
+      const xa = Math.max(0, ccx * CS - 2), xb = Math.min(W - 1, ccx * CS + CS + 1), ya = Math.max(0, ccy * CS - 2), yb = Math.min(H - 1, ccy * CS + CS + 1);
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const t = tiles[y * W + x], col = COL[t], px = x * T, py = y * T;
+        g.fillStyle = col[0]; g.fillRect(px, py, T, T);
+        for (let k = 0; k < 7; k++) { g.fillStyle = col[1 + (hr(x, y, k) < 0.5 ? 0 : 1)]; g.fillRect(px + Math.floor(hr(x, y, k + 20) * 14), py + Math.floor(hr(x, y, k + 40) * 14), 2, hr(x, y, k + 60) < 0.3 ? 2 : 1); }
+        g.globalAlpha = 0.55; for (let k = 0; k < 18; k++) { g.fillStyle = col[1 + (k & 1)]; g.fillRect(px + Math.floor(hr(x, y, k + 80) * 31) / 2, py + Math.floor(hr(x, y, k + 120) * 31) / 2, 0.5, 0.5); } g.globalAlpha = 1;
+        if (t === TL.GRASS || t === TL.FOREST || t === TL.HILL || t === TL.MUD) for (let k = 0; k < 3; k++) { const tx = px + Math.floor(hr(x, y, k + 160) * 14) + 1, ty = py + Math.floor(hr(x, y, k + 170) * 12) + 2; g.fillStyle = col[2]; g.fillRect(tx, ty, 0.5, 2); g.fillRect(tx + 1, ty + 1, 0.5, 1.5); }
+        if (t === TL.WALL) { g.fillStyle = col[1]; g.fillRect(px, py, T, 4); g.fillStyle = col[2]; g.fillRect(px, py + 12, T, 4); g.fillRect(px + 7, py + 4, 1, 8); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px, py, T, 1); }
+        else if (t === TL.BRIDGE) { g.fillStyle = col[2]; for (let k = 0; k < T; k += 4) g.fillRect(px, py + k, T, 1); g.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 1; k < T; k += 4) g.fillRect(px, py + k, T, 1); }
+        else if (t === TL.RUIN) { g.fillStyle = col[2]; g.fillRect(px, py + 8, T, 1); g.fillRect(px + 8, py, 1, T); }
+        else if (t === TL.DEEP || t === TL.SHALLOW || t === TL.ICE) { g.fillStyle = col[1]; g.fillRect(px + ((x * 5 + y * 3) % 10), py + ((x + y * 7) % 12), 4, 0.5); g.fillRect(px + ((x * 3 + y * 5) % 9) + 2, py + ((x * 2 + y) % 11) + 3, 3, 0.5); }
+        g.fillStyle = hr(x, y, 99) < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.035)'; g.fillRect(px, py, T, T);
+      }
+      // wall cast shadows (light from upper-left)
+      g.fillStyle = 'rgba(0,0,0,.32)';
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) if (tiles[y * W + x] === TL.WALL) {
+        const px = x * T, py = y * T;
+        if (tl(x + 1, y) !== TL.WALL) g.fillRect(px + T, py + 3, 5, T - 3);
+        if (tl(x, y + 1) !== TL.WALL) g.fillRect(px, py + T, T + (tl(x + 1, y) !== TL.WALL ? 5 : 0), 5);
+      }
+      // object shadows
+      const sh = (ex, ey, rx, ry) => { g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(ex, ey, rx, ry, 0.12, 0, Math.PI * 2); g.fill(); };
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const o = obj[y * W + x]; if (!o) continue; const px = x * T, py = y * T;
+        if (o === OB.TREE) sh(px + 11, py + 15, 10, 3.6); else if (o === OB.PINE) sh(px + 10, py + 15, 7, 3); else if (o === OB.DEAD) sh(px + 10, py + 15, 5, 2);
+        else if (o === OB.BOULDER) sh(px + 9, py + 14, 9, 3.2); else if (o === OB.BUSH) sh(px + 9, py + 14, 7, 2.5); else if (o === OB.SHROOM) sh(px + 8, py + 14, 5, 1.8);
+        else if (o === OB.PILLAR) { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.moveTo(px + 4, py + 13); g.lineTo(px + 12, py + 13); g.lineTo(px + 26, py + 17); g.lineTo(px + 17, py + 17); g.fill(); }
+      }
+      // objects
+      for (let y = ya; y <= yb + 1 && y < H; y++) for (let x = xa; x <= xb; x++) {
+        const o = obj[y * W + x]; if (!o) continue; const px = x * T, py = y * T;
+        if (o === OB.TREE) { g.fillStyle = '#3a2616'; g.fillRect(px + 6, py + 8, 4, 8); g.fillStyle = '#251810'; g.fillRect(px + 9, py + 8, 1, 8); g.fillStyle = '#143a1e'; g.fillRect(px + 1, py - 4, 14, 12); g.fillStyle = '#1c5028'; g.fillRect(px + 3, py - 6, 10, 6); g.fillStyle = '#0e2a16'; g.fillRect(px + 2, py + 4, 12, 3); g.fillStyle = '#2a6a38'; for (let k = 0; k < 5; k++) g.fillRect(px + 2 + Math.floor(hr(x, y, k + 300) * 11), py - 5 + Math.floor(hr(x, y, k + 310) * 9), 1, 0.5); }
+        else if (o === OB.PINE) { g.fillStyle = '#3a2616'; g.fillRect(px + 7, py + 10, 2, 6); g.fillStyle = '#1c4a3a'; g.fillRect(px + 3, py + 4, 10, 6); g.fillRect(px + 5, py - 2, 6, 6); g.fillStyle = '#143a2c'; g.fillRect(px + 3, py + 8, 10, 2); g.fillStyle = '#dfe8f0'; g.fillRect(px + 4, py + 4, 3, 1); g.fillRect(px + 6, py - 2, 3, 1); g.fillRect(px + 9, py + 6, 3, 0.5); }
+        else if (o === OB.DEAD) { g.fillStyle = '#4a3a2c'; g.fillRect(px + 7, py - 2, 2, 16); g.fillRect(px + 3, py + 2, 5, 1); g.fillRect(px + 9, py + 4, 4, 1); g.fillRect(px + 3, py, 1, 3); g.fillStyle = '#2e241a'; g.fillRect(px + 8, py - 2, 1, 16); }
+        else if (o === OB.BOULDER) { g.fillStyle = '#5a5850'; g.fillRect(px + 2, py + 4, 12, 10); g.fillStyle = '#76746a'; g.fillRect(px + 3, py + 4, 8, 3); g.fillStyle = '#34322c'; g.fillRect(px + 2, py + 11, 12, 3); g.fillStyle = '#8a887c'; g.fillRect(px + 4, py + 5, 3, 1); }
+        else if (o === OB.BUSH) { g.fillStyle = '#254a24'; g.fillRect(px + 3, py + 8, 10, 6); g.fillStyle = '#2f5a2c'; g.fillRect(px + 4, py + 7, 6, 3); g.fillStyle = '#1a3a1a'; g.fillRect(px + 3, py + 12, 10, 2); }
+        else if (o === OB.SHROOM) { g.fillStyle = '#7a3a8a'; g.fillRect(px + 5, py + 8, 6, 3); g.fillStyle = '#d8d0c0'; g.fillRect(px + 7, py + 11, 2, 3); g.fillStyle = '#c0a0d8'; g.fillRect(px + 6, py + 8, 1, 1); }
+        else if (o === OB.PILLAR) { g.fillStyle = '#7a766e'; g.fillRect(px + 4, py + 2, 8, 12); g.fillStyle = '#9a968c'; g.fillRect(px + 4, py + 2, 3, 12); g.fillStyle = '#3e3b38'; g.fillRect(px + 3, py + 12, 10, 3); g.fillStyle = '#5a564f'; g.fillRect(px + 10, py + 2, 2, 12); }
+      }
+      return c;
+    };
+    const getChunk = (cx, cy) => {
+      const k = cy * 1000 + cx; let c = cache.get(k);
+      if (c) { cache.delete(k); cache.set(k, c); return c; }
+      c = renderChunk(cx, cy); cache.set(k, c); if (cache.size > 56) cache.delete(cache.keys().next().value); return c;
+    };
+    const draw = (g, camx, camy, vw, vh) => {
+      const c0 = Math.floor(camx / CW), c1 = Math.floor((camx + vw) / CW), r0 = Math.floor(camy / CW), r1 = Math.floor((camy + vh) / CW);
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { if (c < 0 || r < 0 || c >= NCX || r >= NCY) continue; g.drawImage(getChunk(c, r), c * CW - camx, r * CW - camy, CW, CW); }
+      for (let r = r0 - 1; r <= r1 + 1; r++) for (let c = c0 - 1; c <= c1 + 1; c++) { if (c < 0 || r < 0 || c >= NCX || r >= NCY) continue; if (!cache.has(r * 1000 + c)) { getChunk(c, r); return; } }
+    };
     return {
-      seed, tiles, obj, biome, props, canvas: cv, mini, W, H, T, spawn: { x: cx * T, y: cy * T + 40 },
+      seed, tiles, obj, biome, props, draw, mini, W, H, T, spawn: { x: cx * T, y: cy * T + 40 },
       blocked(tx, ty) { if (tx < 0 || ty < 0 || tx >= W || ty >= H) return true; const i = ty * W + tx, t = tiles[i]; return t === TL.DEEP || t === TL.WALL || BLOCK_OBJ.has(obj[i]); },
       tile(px, py) { const tx = Math.floor(px / T), ty = Math.floor(py / T); return tx < 0 || ty < 0 || tx >= W || ty >= H ? TL.WALL : tiles[ty * W + tx]; },
       biomeAt(px, py) { const tx = OW.clamp(Math.floor(px / T), 0, W - 1), ty = OW.clamp(Math.floor(py / T), 0, H - 1); return OW.BIOMES[biome[ty * W + tx]]; },

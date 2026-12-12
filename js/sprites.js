@@ -27,33 +27,20 @@
     reaper: ['.....kkkkkk.yyy.', '...kkddddddkyyk.', '..kddddddddkyk..', '..kddkkddkkdk...', '..kddkcddckdk.S.', '..kddddddddk..S.', '...kddkkkdk...S.', '..kdddddddddkkS.', '.kddddSddddddkS.', 'kddddSSdddddddkS', 'kdddddSdddddddk.', 'kddddddddddddk..', '.kdddddddddddk..', '..kddkdddkddk...', '...kk.kdk.kk....', '........k.......'],
   };
   const cache = {};
+  // Sprites are returned at 2x device resolution (EPX-smoothed); bosses/elites are 4x. World size = width / 2.
   OW.spr = (id, v) => {
     const key = id + (v || '');
     if (cache[key]) return cache[key];
-    let base = cache['_' + id];
-    if (!base) {
-      if (BOSS[id]) base = OW.scaleSprite(OW.mkSprite(BOSS[id], P), 2);
-      else base = OW.mkSprite(M[id], P);
-      cache['_' + id] = base;
-    }
-    let out = base;
-    if (v === 'e') out = OW.glowSprite(OW.scaleSprite(base, 2), '#ffd820');
-    else if (v === 'b') out = OW.glowSprite(base, '#30e0ff');
-    else if (v === 'h') { // hit flash
-      out = document.createElement('canvas'); out.width = base.width; out.height = base.height;
-      const x = out.getContext('2d'); x.drawImage(base, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(0, 0, out.width, out.height);
+    let hd = cache['_' + id];
+    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(m)) : OW.epx(m); cache['_' + id] = hd; }
+    let out = hd;
+    if (v === 'e') out = OW.glowSprite(OW.epx(hd), '#ffd820', 2);
+    else if (v === 'b') out = OW.glowSprite(hd, '#30e0ff', 2);
+    else if (v === 'h') {
+      out = document.createElement('canvas'); out.width = hd.width; out.height = hd.height;
+      const x = out.getContext('2d'); x.drawImage(hd, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(0, 0, out.width, out.height);
     }
     return (cache[key] = out);
-  };
-  // player sprite tinted by race
-  OW.playerSprite = (race) => {
-    const key = 'pl' + race;
-    if (cache[key]) return cache[key];
-    const pal = Object.assign({}, P);
-    if (race === 'orc') { pal.f = '#6a9a3a'; pal.c = '#7a5a3a'; }
-    if (race === 'elf') { pal.f = '#e8d8b8'; pal.c = '#3a8a6a'; }
-    if (race === 'human') { pal.f = '#e8b890'; pal.c = '#5a6ab0'; }
-    return (cache[key] = OW.mkSprite(M.player, pal));
   };
   OW.BOSS_IDS = Object.keys(BOSS);
 })();

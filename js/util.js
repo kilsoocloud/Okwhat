@@ -66,20 +66,36 @@
     x.drawImage(src, 0, 0, c.width, c.height);
     return c;
   };
-  // sprite with a glowing pixel outline (2px margin all round)
-  OW.glowSprite = (src, color) => {
-    const c = document.createElement('canvas'); c.width = src.width + 6; c.height = src.height + 6;
+  // Scale2x/EPX: doubles resolution and smooths diagonals while keeping pixel-art edges crisp
+  OW.epx = (src) => {
+    const w = src.width, h = src.height, s32 = new Uint32Array(src.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+    const out = document.createElement('canvas'); out.width = w * 2; out.height = h * 2;
+    const ox = out.getContext('2d'), od = ox.createImageData(w * 2, h * 2), o32 = new Uint32Array(od.data.buffer);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const P = s32[y * w + x], A = y > 0 ? s32[(y - 1) * w + x] : P, B = x < w - 1 ? s32[y * w + x + 1] : P, C = x > 0 ? s32[y * w + x - 1] : P, D = y < h - 1 ? s32[(y + 1) * w + x] : P;
+      let p1 = P, p2 = P, p3 = P, p4 = P;
+      if (C === A && C !== D && A !== B) p1 = A;
+      if (A === B && A !== C && B !== D) p2 = B;
+      if (D === C && D !== B && C !== A) p3 = C;
+      if (B === D && B !== A && D !== C) p4 = D;
+      const oi = y * 2 * w * 2 + x * 2; o32[oi] = p1; o32[oi + 1] = p2; o32[oi + w * 2] = p3; o32[oi + w * 2 + 1] = p4;
+    }
+    ox.putImageData(od, 0, 0); return out;
+  };
+  // sprite with a glowing pixel outline; k = device pixels per sprite pixel
+  OW.glowSprite = (src, color, k = 1) => {
+    const M = 3 * k, c = document.createElement('canvas'); c.width = src.width + 2 * M; c.height = src.height + 2 * M;
     const x = c.getContext('2d');
     const s = document.createElement('canvas'); s.width = src.width; s.height = src.height;
     const sx = s.getContext('2d'); sx.drawImage(src, 0, 0);
     sx.globalCompositeOperation = 'source-in'; sx.fillStyle = color; sx.fillRect(0, 0, s.width, s.height);
-    for (const [r, a] of [[3, 0.18], [2, 0.4], [1, 1]])
+    for (const [r, a] of [[3 * k, 0.18], [2 * k, 0.4], [1 * k, 1]])
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-          x.globalAlpha = a; x.drawImage(s, 3 + dx, 3 + dy);
+          x.globalAlpha = a; x.drawImage(s, M + dx, M + dy);
         }
-    x.globalAlpha = 1; x.drawImage(src, 3, 3);
+    x.globalAlpha = 1; x.drawImage(src, M, M);
     return c;
   };
   OW.PAL = {
