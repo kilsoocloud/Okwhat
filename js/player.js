@@ -55,7 +55,7 @@
     S.manaRegen = (1.5 + Av.wis * 0.12) * (1 + elfPct / 100);
     S.maxFaith = 20 + Av.faith * 3 + (gear.fmax || 0);
     S.faithRegen = 0.6 + Av.faith * 0.08;
-    S.maxStam = 80 + Av.end * 4; S.stamRegen = 14 + Av.end * 0.6;
+    S.maxStam = p.race === 'orc' ? 150 : 100; S.stamRegen = 14 + Av.end * 0.6;
     S.armor = (armor + Av.tou * 1.5) * (1 + (fx.armorPct || 0));
     S.dr = Math.min(0.9, S.armor / (S.armor + 60 + lvl * 10) + (fx.dr || 0) + (bf.dr || 0));
     let msm = 1 + Av.end * 0.004 + (gear.ms || 0) / 100 + (fx.ms || 0) + (bf.ms || 0) - msPen;
