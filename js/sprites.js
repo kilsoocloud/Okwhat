@@ -17,6 +17,14 @@
     banshee: ['...kkkk...', '..klllllk.', '.klkcllck.', '.kllllllk.', '.kllkkllk.', '.klllllllk', 'kllllllllk', '.kllklllk.', '..kk.k.kk.'],
     golem: ['..kkkkkk..', '.kRRRRRRk.', '.kRxRRxRk.', 'kkRRRRRRkk', 'kRkhhhhkRk', 'kRkhRRhkRk', 'kRkhhhhkRk', 'kkkhRRhkkk', '..khkkhk..', '.kkkk.kkk.'],
     reaper: ['..kkkkk.yy', '.kddddkyk.', '.kdkxkdk..', '.kddddkk..', 'kddddddkk.', 'kddSddddkk', 'kddSdddkSk', '.kddddkk.S', '.kdddddk.S', '..kkkkkk..'],
+    bull: ['w........w', 'kw.kkkk.wk', '.kkwwwwkk.', '.kwxwwxwk.', '.kwwwwwwk.', '..kkwwkk..', '.kwwwwwwk.', 'kwk.kk.kwk', 'kk......kk'],
+    spider: ['k........k', '.k.kkkk.k.', '..kpxppxk.', 'kkkpppppkk', '..kpppppk.', '.k.kkkk.k.', 'k........k'],
+    bomber: ['..kkkkkk..', '.kgggggGk.', 'kgggyggggk', 'kgeggegGgk', 'kggg..gggk', 'kgGgggggGk', '.kgggyggk.', '..kGGGGk..', '..kk..kk..'],
+    cultist: ['..kkkkk...', '.kRRRRRk..', 'kRRkkkRRk.', 'kRRkxkRRk.', 'kRRRRRRRk.', 'kRrRRRrRk.', 'kRRRyRRRk.', 'kRRRRRRRk.', 'kRRRRRRRk.', '.kkkkkkk..'],
+    pyrefiend: ['...o..o...', '..oyoyoo..', '.koyyyyok.', '.koxkkxok.', '.kooooook.', 'kooyyyyook', '.kooooook.', '..koookk..', '..kk..kk..'],
+    cavalier: ['...pp.....', '..kppkkk..', '.kSSSSSSk.', '.kSkxxkSk.', '.kSSSSSSk.', 'kSSSppSSSk', 'kSsSSSSsSk', '.kSSSSSSk.', '.kSSkkSSk.', '.kkk..kkk.'],
+    warlock: ['..kkkk..y.', '.kBBBBk.y.', '.kBkcBk.N.', '.kBBBBk.N.', 'kBBbBBBkN.', 'kBBbbBBkN.', 'kBBBBBBk..', 'kBBBBBBk..', '.kkkkkk...'],
+    juggernaut: ['...kkkkkk...', '..kSSSSSSk..', '..kSxSSxSk..', '.kkSSwwSSkk.', 'kSSkSSSSkSSk', 'kSsSSssSSsSk', 'kSSkSSSSkSSk', '.kkSSSSSSkk.', '..kSSkkSSk..', '.kkkk..kkkk.'],
     player: ['..kkkk..', '.kffffk.', '.kfkfkk.', '.kffffk.', '..kccck.', '.kcccck.', '.kcccck.', '..kk.kk.'],
   };
   // 16x16 bosses

@@ -16,6 +16,7 @@
   const later = (t, fn) => OW.G.later.push({ t, fn });
   OW.later = later;
   const hz = (o) => { const h = Object.assign({ kind: 'circle', t: 0, delay: 1, life: 0.2, tick: 0, acc: 0, hit: false, col: '#ff3030', dmg: 0 }, o); OW.G.hazards.push(h); return h; };
+  OW.hz = hz;
   const P = () => OW.G.player;
   const aimAt = (e) => Math.atan2(P().y - e.y, P().x - e.x);
   const around = (r) => { const p = P(), a = Math.random() * OW.TAU, d = Math.random() * r; return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d }; };

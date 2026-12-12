@@ -235,7 +235,7 @@
     if (d.cost) { const c = d.cost * (res === 'faith' ? S.maxFaith : S.maxMana); if (p[res] >= c) p[res] -= c; else dmg *= 0.25; }
     const col = d.school === 'magic' ? '#6aa8ff' : d.school === 'divine' ? '#fff0a0' : '#d8c8a0';
     const shots = d.school !== 'phys' && Math.random() < S.echo ? 2 : 1;
-    for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { life: d.range / d.speed, pierce: d.pierce || 0, explode: d.aoe ? { r: d.aoe, mult: 0.6 } : null, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
+    for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { vis: d.vis, trail: d.school !== 'phys' ? 1 : 0, life: d.range / d.speed, pierce: d.pierce || 0, explode: d.aoe ? { r: d.aoe, mult: 0.6 } : null, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
   }
   OW.tryAttack = () => {
     const p = OW.G.player; if (p.cd.atk > 0 || p.roll > 0) return;

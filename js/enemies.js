@@ -106,6 +106,7 @@
       OW.ring(e.x, e.y, 50, '#ff8030');
       for (const t of OW.nearEnemies(e.x, e.y, 50)) if (!t.dead && t !== e) OW.dealDamage(t, Math.min(e.maxHp * 0.3, OW.wepBase(p, p.eq.main || { kind: 'fists', dmg: 3 }) * 2), false);
     }
+    if (e.def.deathBlast && G.hazards.length < 160) OW.hz({ x: e.x, y: e.y, r: e.def.deathBlast, delay: 0.7, life: 0.2, dmg: e.dmg * 1.5, col: '#a0e040' });
     if (e.boss) OW.onBossDeath(e);
   };
   // ----- enemy projectiles -----
@@ -188,6 +189,30 @@
       const d = e.def;
       if (e.elite) { e.lungeT = (e.lungeT === undefined ? OW.rand(1, 3) : e.lungeT) - dt; if (e.lunge > 0) e.lunge -= dt; if (e.lungeT <= 0 && dist < 220) { e.lunge = 0.6; e.lungeT = OW.rand(3, 4.5); } }
       const eSpd = e.spd * (e.lunge > 0 ? 2.4 : 1);
+      // ---- special abilities ----
+      if (d.charge) {
+        const c = d.charge;
+        if (e.cs === 'wind') { e.cw -= dt; e.cang = Math.atan2(dy, dx); if (e.cw <= 0) { e.cs = 'dash'; e.cdur = c.dur; e.hit = false; } continue; }
+        if (e.cs === 'dash') {
+          const sp = c.speed * (e.elite ? 1.2 : 1), ox = e.x, oy = e.y, mx = Math.cos(e.cang) * sp * dt, my = Math.sin(e.cang) * sp * dt;
+          if (d.phase || d.fly) { e.x += mx; e.y += my; } else G.world.move(e, mx, my, e.r * 0.7);
+          if (!e.hit && Math.hypot(p.x - e.x, p.y - e.y) < e.r + 7) { e.hit = true; OW.damagePlayer(e.dmg * c.mul, e); G.shake = Math.max(G.shake, 2); OW.burst(p.x, p.y, 6, '#ff5030'); }
+          e.cdur -= dt;
+          if (e.cdur <= 0 || Math.abs(e.x - ox) + Math.abs(e.y - oy) < sp * dt * 0.2) { e.cs = 'rest'; e.crest = c.rest; }
+          continue;
+        }
+        if (e.cs === 'rest') { e.crest -= dt; if (e.crest <= 0) e.cs = null; continue; }
+        e.chT = (e.chT === undefined ? OW.rand(1, c.cd[1]) : e.chT) - dt;
+        if (e.chT <= 0 && dist < c.range && dist > c.min) { e.cs = 'wind'; e.cw = c.windup; e.cang = Math.atan2(dy, dx); e.chT = OW.rand(c.cd[0], c.cd[1]) * (e.elite ? 0.7 : 1); continue; }
+      }
+      if (d.stomp) {
+        if (e.ss > 0) { e.ss -= dt; continue; }
+        e.stT = (e.stT === undefined ? OW.rand(1, d.stomp.cd) : e.stT) - dt;
+        if (e.stT <= 0 && dist < d.stomp.r + 25) { e.stT = d.stomp.cd * (e.elite ? 0.7 : 1); e.ss = d.stomp.windup; OW.hz({ x: e.x, y: e.y, r: d.stomp.r, delay: d.stomp.windup, life: 0.2, dmg: e.dmg * 1.3, col: '#ff7030' }); continue; }
+      }
+      if (d.ritual) { e.rtT = (e.rtT === undefined ? OW.rand(1, 3) : e.rtT) - dt; if (e.rtT <= 0 && dist < 240 && G.hazards.length < 150) { e.rtT = d.ritual.cd * (e.elite ? 0.7 : 1); OW.hz({ x: p.x, y: p.y, r: d.ritual.r, delay: d.ritual.delay, life: 0.25, dmg: e.dmg * 1.2, col: '#a040ff' }); } }
+      if (d.trail) { e.trT = (e.trT || 0) - dt; if (e.trT <= 0 && G.hazards.length < 150) { e.trT = 0.3; OW.hz({ x: e.x, y: e.y, r: 14, delay: 0.1, life: 2.5, tick: 0.5, dmg: e.dmg * 0.25, col: '#ff5010' }); } }
+      if (d.bomb && dist < e.r + 14) { OW.killEnemy(e); continue; }
       if (d.ai === 'melee') step(e, dt, p.x, p.y, eSpd, true);
       else if (d.ai === 'swarm') { const a = Math.atan2(dy, dx) + Math.sin(e.t * 4) * 1.1; e.x += Math.cos(a) * e.spd * dt; e.y += Math.sin(a) * e.spd * dt; }
       else if (d.ai === 'ranged' || d.ai === 'summoner') {
@@ -197,6 +222,7 @@
         if (e.shootT <= 0 && dist < d.shoot.range + 20) {
           e.shootT = d.shoot.cd * (e.elite ? 0.6 : 1); const a = Math.atan2(dy, dx);
           if (d.shoot.ring) for (let k = 0; k < d.shoot.ring; k++) OW.eshot(e.x, e.y, a + (k / d.shoot.ring) * OW.TAU, d.shoot.spd, e.dmg * 0.6, d.shoot.col, { life: 2.5 });
+          else if (d.shoot.spread) for (let k = -1; k <= 1; k++) OW.eshot(e.x, e.y, a + k * 0.25, d.shoot.spd, e.dmg * 0.8, d.shoot.col);
           else OW.eshot(e.x, e.y, a, d.shoot.spd, e.dmg, d.shoot.col);
         }
         if (d.ai === 'summoner') { e.sumT -= dt; if (e.sumT <= 0 && G.enemies.length < 240) { e.sumT = 8; for (let k = 0; k < 2; k++) OW.spawnEnemy('skeleton', e.x + OW.rand(-14, 14), e.y + OW.rand(-14, 14)); OW.burst(e.x, e.y, 8, '#a060ff'); } }
