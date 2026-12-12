@@ -13,7 +13,7 @@
     const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
     if (save) { // restore a saved run
       const sp = save.player; Object.assign(p, sp, { cd: Object.assign(p.cd, sp.cd), S: null }); OW.recalc(p); p.invuln = 2; p.roll = 0; p.swing = null; p.pull = null;
-      Object.assign(G, save.g); G.world.props.forEach((pr, i) => { if (save.props[i]) pr.used = true; });
+      Object.assign(G, save.g); G.world.props.forEach((pr, i) => { const s = save.props[i]; if (s && typeof s === 'object') Object.assign(pr, { used: !!s.u, gone: !!s.g, x: s.x, y: s.y, tier: s.tier, openT: s.o, rt: s.rt }); else if (s) pr.used = true; });
     }
     UI.initMap(); UI.hideScreen();
     if (save && save.map) { const im = new Image(); im.onload = () => { UI.miniCtx.clearRect(0, 0, UI.mini.width, UI.mini.height); UI.miniCtx.drawImage(im, 0, 0); }; im.src = save.map; } $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
@@ -55,7 +55,7 @@
   // ---------- interaction ----------
   function nearProp() {
     const G = OW.G, p = G.player; let best = null, bd = 26;
-    for (const pr of G.world.props) { if (pr.used) continue; const d = OW.dist(pr.x, pr.y, p.x, p.y); if (d < bd) { bd = d; best = pr; } }
+    for (const pr of G.world.props) { if (pr.used || pr.gone) continue; const d = OW.dist(pr.x, pr.y, p.x, p.y); if (d < bd) { bd = d; best = pr; } }
     return best;
   }
   const PROMPT = { chest: 'Open Chest', shrine: 'Pray at Shrine', altar: 'Touch the Altar', secret: 'Investigate', spring: 'Drink from Spring' };
@@ -89,6 +89,15 @@
     if (G.state !== 'play') return;
     if (p.pendingUp > 0) { G.state = 'upgrade'; inp.attack = false; UI.showUpgrade(); return; }
     OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt); OW.updateFires(dt);
+    // opened chests vanish after a few seconds and respawn somewhere else later
+    for (const pr of G.world.props) {
+      if (pr.t !== 'chest' || !pr.used) continue;
+      if (!pr.gone) { pr.openT = (pr.openT || 0) + dt; if (pr.openT >= 4) { pr.gone = true; pr.rt = G.time + OW.rand(45, 120); } }
+      else if (G.time >= pr.rt) {
+        const q = G.world.randomLandPos(p.x, p.y, 160);
+        if (q) { pr.x = q.x; pr.y = q.y; pr.tier = Math.random() < 0.15 ? 1 : 0; pr.used = false; pr.gone = false; pr.openT = 0; } else pr.rt += 10;
+      }
+    }
     for (const a of [G.floaters, G.rings, G.beams, G.booms]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); }
     for (const f of G.floaters) f.y -= 18 * dt;
     for (let i = G.parts.length - 1; i >= 0; i--) { const q = G.parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; if (q.t <= 0) G.parts.splice(i, 1); }
@@ -109,7 +118,7 @@
     const t = performance.now() / 1000;
     if (pr.t !== 'secret' && pr.t !== 'spring') shadow(x, y + (pr.t === 'chest' ? 5 : 6), 8, 3, 0.4);
     if (pr.t === 'chest') {
-      const c = ['#7a5230', '#8a909c', '#d8b030'][pr.tier], d = pr.used ? 0.5 : 1; g.globalAlpha = d;
+      const c = ['#7a5230', '#8a909c', '#d8b030'][pr.tier], d = pr.used ? Math.max(0.05, Math.min(0.5, (4 - (pr.openT || 0)) * 0.5)) : 1; g.globalAlpha = d;
       g.fillStyle = '#1a1210'; g.fillRect(x - 6, y - 5, 12, 10); g.fillStyle = c; g.fillRect(x - 5, y - 4, 10, 8); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 5, y, 10, 1); g.fillStyle = '#e8d070'; g.fillRect(x - 1, y - 1, 2, 3);
       if (pr.used) { g.fillStyle = '#000'; g.fillRect(x - 5, y - 4, 10, 2); } g.globalAlpha = 1;
     } else if (pr.t === 'shrine') {
@@ -132,7 +141,7 @@
     g.fillStyle = '#05040a'; g.fillRect(0, 0, VW, VH);
     w.draw(g, cx, cy, VW, VH);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m;
-    for (const pr of w.props) if (vis(pr.x, pr.y)) drawProp(pr, Math.round(pr.x - cx), Math.round(pr.y - cy), p);
+    for (const pr of w.props) if (!pr.gone && vis(pr.x, pr.y)) drawProp(pr, Math.round(pr.x - cx), Math.round(pr.y - cy), p);
     OW.drawHazards(g, cx, cy);
     for (const f of G.fires) { const fl = 0.5 + 0.3 * Math.sin(t * 14 + f.x); g.globalAlpha = Math.min(1, f.t) * fl; g.fillStyle = '#ff5a10'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r, 0, OW.TAU); g.fill(); g.fillStyle = '#ffc040'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r * 0.5, 0, OW.TAU); g.fill(); g.globalAlpha = 1; }
     for (const d of G.drops) {

@@ -186,6 +186,7 @@
         for (let d = 4; d <= 160; d += 4) for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (this.free(nx, ny, r)) return { x: nx, y: ny }; }
         return { x, y };
       },
+      randomLandPos(px, py, minD) { for (let i = 0; i < 60; i++) { const x = OW.ri(3, W - 4), y = OW.ri(3, H - 4); if (land(x, y) && Math.hypot(x * T + 8 - px, y * T + 8 - py) > minD) return { x: x * T + 8, y: y * T + 8 }; } return null; },
       move(e, dx, dy, r) { if (this.free(e.x + dx, e.y, r)) e.x += dx; if (this.free(e.x, e.y + dy, r)) e.y += dy; },
       slow(px, py) { const t = this.tile(px, py); return t === TL.SHALLOW ? 0.6 : t === TL.MUD ? 0.85 : t === TL.SNOW ? 0.9 : t === TL.ROAD ? 1.1 : 1; },
     };
