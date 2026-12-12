@@ -58,6 +58,11 @@
       Object.assign(it, { kind, wep: 1, hands: w.hands, dmg: w.dmg * r.wmult * il * OW.rand(0.92, 1.08) });
       it.slot = o.kind ? (slot === 'off' ? 'off' : 'main') : slot;
       tag = 'w'; nameBase = w.name;
+      if (w.cls === 'ranged') { // more projectiles + piercing OR ricochet, scaling with tier
+        it.shots = [1, 1, 2, 2, 3, 3, 4, 5, 6][rar];
+        const n = [0, 0, 1, 1, 2, 2, 3, 4, 5][rar];
+        if (n) { if (Math.random() < 0.5) it.pierceN = n; else it.ricoN = n; }
+      }
       const pool = Object.keys(OW.STATS).filter((k) => !['hp', 'mana', 'fmax'].includes(k) || w.school !== 'phys' || k === 'hp');
       it.stats = rollStats(pool, nStats, rar, L, 1);
       // lean toward the weapon's scaling attributes
@@ -192,6 +197,9 @@
     if (w) {
       h += `<div>Damage <b>${OW.fmt(it.dmg)}</b> · ${w.aps.toFixed(2)}/s base</div>`;
       h += `<div class="ts">Scales: ${Object.entries(w.scale).map(([k, v]) => `${OW.ATTR[k].name} ${Math.round(v * 100)}%`).join(', ')}${w.cost ? ' · costs ' + Math.round(w.cost * 100) + '% of max ' + (w.school === 'divine' ? 'faith' : 'mana') + ' per shot' : ''}${w.sta ? ' · ' + w.sta + ' stamina per swing' : ''}</div>`;
+      if (it.shots > 1) h += `<div class="tfx">➶ Fires ${it.shots} projectiles per shot</div>`;
+      if (it.pierceN) h += `<div class="tfx">➶ Pierces ${it.pierceN} extra enem${it.pierceN > 1 ? 'ies' : 'y'}</div>`;
+      if (it.ricoN) h += `<div class="tfx">➶ Ricochets to ${it.ricoN} more enem${it.ricoN > 1 ? 'ies' : 'y'}</div>`;
       if (P && it.slot === 'main' || P && it.slot === 'off') { const d = OW.estDps(P, it); h += `<div>Est. DPS <b>${OW.fmt(d)}</b></div>`; }
     }
     if (it.armor) h += `<div>Armor <b>${it.armor}</b></div>`;

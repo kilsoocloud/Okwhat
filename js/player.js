@@ -211,6 +211,10 @@
         s.hit.add(e); hitE = e;
         OW.hitEnemy(e, s.dmg, { school: s.school, src: s.src === 'proc' ? 'proc' : 'weapon', noProc: s.src === 'proc' });
         if (s.explode) explode(s, e);
+        if (s.rico > 0) { // ricochet: redirect to the nearest enemy not yet hit
+          let best = null, bd = 130; for (const t of OW.nearEnemies(s.x, s.y, 130)) { if (t.dead || s.hit.has(t)) continue; const dd = OW.dist(s.x, s.y, t.x, t.y); if (dd < bd) { bd = dd; best = t; } }
+          if (best) { const sp = Math.hypot(s.vx, s.vy), a2 = Math.atan2(best.y - s.y, best.x - s.x); s.vx = Math.cos(a2) * sp; s.vy = Math.sin(a2) * sp; s.rico--; s.life = Math.max(s.life, 0.6); OW.burst(s.x, s.y, 3, s.col); break; }
+        }
         if (s.pierce-- <= 0) { dead = true; break; }
       }
       if (dead) { if (!hitE && s.explode && (s.explodeEnd || !G.world.free(s.x, s.y, 1))) explode(s, null); a.splice(i, 1); }
@@ -237,8 +241,8 @@
     const res = d.school === 'divine' ? 'faith' : 'mana';
     if (d.cost) { const c = d.cost * (res === 'faith' ? S.maxFaith : S.maxMana); if (p[res] >= c) p[res] -= c; else dmg *= 0.25; }
     const col = d.school === 'magic' ? '#6aa8ff' : d.school === 'divine' ? '#fff0a0' : '#d8c8a0';
-    const shots = d.school !== 'phys' && Math.random() < S.echo ? 2 : 1;
-    for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { vis: d.vis, trail: d.school !== 'phys' ? 1 : 0, life: d.range / d.speed, pierce: d.pierce || 0, explode: d.aoe ? { r: d.aoe, mult: 0.6 } : null, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
+    const echo = d.school !== 'phys' && Math.random() < S.echo ? 2 : 1, n = w.shots || 1, pd = dmg * Math.pow(n, -0.6); // total damage grows ~ n^0.4
+    for (let k = 0; k < echo; k++) for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, ang + (i - (n - 1) / 2) * 0.13 + (k ? 0.12 : 0), d.speed, pd, d.school, col, { rico: w.ricoN || 0, vis: d.vis, trail: d.school !== 'phys' ? 1 : 0, life: d.range / d.speed, pierce: (d.pierce || 0) + (w.pierceN || 0), explode: d.aoe ? { r: d.aoe, mult: 0.6 } : null, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
   }
   OW.tryAttack = () => {
     const p = OW.G.player; if (p.cd.atk > 0 || p.roll > 0) return;
@@ -275,8 +279,8 @@
     },
     ranged: {
       q: { name: 'Multishot', res: 'stam', cost: () => 24, cd: 2.5, key: 'multi', run: (p) => {
-        const w = wieldW(p), d = OW.WEAPONS[w.kind], n = 5 + 2 * (p.up.multi_proj || 0), dmg = OW.wepBase(p, w) * 0.8; OW.sfx('shoot');
-        for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + (i - (n - 1) / 2) * Math.min(0.2, 1.4 / n), d.speed, dmg, 'phys', '#d8c8a0', { vis: d.vis, life: d.range / d.speed, pierce: d.pierce || 0 });
+        const w = wieldW(p), d = OW.WEAPONS[w.kind], n = 5 + 2 * (p.up.multi_proj || 0) + ((w.shots || 1) - 1), dmg = OW.wepBase(p, w) * 0.8; OW.sfx('shoot');
+        for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + (i - (n - 1) / 2) * Math.min(0.2, 1.4 / n), d.speed, dmg, 'phys', '#d8c8a0', { vis: d.vis, life: d.range / d.speed, pierce: (d.pierce || 0) + (w.pierceN || 0), rico: w.ricoN || 0 });
       } },
       e: { name: 'Piercing Shot', res: 'stam', cost: () => 35, cd: 6, key: 'pierce', run: (p) => {
         const w = wieldW(p), d = OW.WEAPONS[w.kind], sp = d.speed * 1.8; OW.sfx('shoot');
