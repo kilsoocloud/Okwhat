@@ -38,8 +38,8 @@
     <div class="two">
       <div><h3>Controls</h3><ul class="keys">
         <li><kbd>W A S D</kbd> Move</li><li><kbd>Shift</kbd> Sprint (stamina)</li><li><kbd>Space</kbd> Dodge roll (stamina, brief invulnerability)</li>
-        <li><kbd>Mouse</kbd> Aim · <kbd>Left click</kbd> Attack (hold)</li><li><kbd>Q</kbd> / <kbd>Right click</kbd> Arcane Bolt (mana)</li>
-        <li><kbd>E</kbd> Holy Nova (faith)</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact: chests, shrines, altars</li>
+        <li><kbd>Mouse</kbd> Aim · <kbd>Left click</kbd> Attack (hold)</li><li><kbd>Q</kbd> / <kbd>Right click</kbd> Weapon ability 1</li>
+        <li><kbd>E</kbd> Weapon ability 2 (depends on your weapon: melee / bow / magic / holy)</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact: chests, shrines, altars</li>
         <li><kbd>Tab</kbd> Inventory, equipment &amp; attributes (pauses)</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
       <div><h3>How it works</h3><ul class="tips">
         <li>Enemies grow stronger the <b>longer you survive</b> — not with your level.</li>
@@ -104,12 +104,12 @@
     } else bb.className = 'hidden';
     const R = OW.RACES[p.race];
     const cdTxt = (t) => (t > 0 ? Math.ceil(t) + 's' : 'RDY');
-    const canM = OW.hasSchool(p, 'magic'), canD = OW.hasSchool(p, 'divine');
-    const arcC = Math.round(S.maxMana * 0.1 * (1 - 0.2 * (p.up.arc_cost || 0))), novC = Math.round(S.maxFaith * 0.25 * (1 - 0.2 * (p.up.nov_cost || 0)));
-    const key = [canM, canD, arcC, novC, Math.ceil(p.cd.arc * 2), Math.ceil(p.cd.nova), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
+    const grp = OW.ABIL[OW.abilityGroup(p)], slots = [['Q', grp.q], ['E', grp.e]].map(([k, d]) => { const c = d.cost(p), cd = p.cd[d.key]; return { k, d, c, cd, ok: p[d.res] >= c }; });
+    const key = [OW.abilityGroup(p), ...slots.map((s) => s.d.name + s.c + Math.ceil(s.cd * 2) + s.ok), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
     if (key !== abilKey) {
       abilKey = key;
-      $('#abil').innerHTML = `<div class="ab ${canM ? '' : 'dis'}"><kbd>Q</kbd>Arcane<br>${canM ? arcC + ' mana' : 'needs wand/staff'}</div><div class="ab ${canD ? (p.cd.nova > 0 ? 'cd' : '') : 'dis'}"><kbd>E</kbd>Nova<br>${!canD ? 'needs scepter' : p.cd.nova > 0 ? cdTxt(p.cd.nova) : novC + ' faith'}</div>` +
+      const resName = { stam: 'stamina', mana: 'mana', faith: 'faith' };
+      $('#abil').innerHTML = slots.map((s) => `<div class="ab ${s.cd > 0 ? 'cd' : s.ok ? '' : 'dis'}"><kbd>${s.k}</kbd>${s.d.name}<br>${s.cd > 0 ? cdTxt(s.cd) : s.c + ' ' + resName[s.d.res]}</div>`).join('') +
         (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><kbd>R</kbd>${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</div>` : `<div class="ab on">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</div>`);
       $('#buffs').innerHTML = p.buffs.map((x) => `<span style="border-color:${x.col}">${x.name} ${Math.ceil(x.t)}s</span>`).join('') + (p.harvest ? `<span>Souls ×${p.harvest}</span>` : '');
     }

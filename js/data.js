@@ -89,6 +89,8 @@
     staff: W({ name: 'Staff', hands: 2, cls: 'ranged', school: 'magic', dmg: 16, aps: 1.1, speed: 130, range: 230, vis: 'orb', cost: 0.05, aoe: 28, scale: { wis: 1 } }),
     scepter: W({ name: 'Scepter', hands: 1, cls: 'ranged', school: 'divine', dmg: 8, aps: 1.9, speed: 175, range: 200, vis: 'holy', cost: 0.02, scale: { faith: 1 } }),
   };
+  // stamina spent per melee swing (heavier weapons cost more)
+  Object.entries({ dagger: 2, shortsword: 3, axe: 4.5, mace: 4.5, hammer: 9, greatsword: 8, greataxe: 10, halberd: 7 }).forEach(([k, v]) => (OW.WEAPONS[k].sta = v));
   OW.OFFHANDS = { shield: { name: 'Shield', armor: 16 }, tome: { name: 'Tome' }, relic: { name: 'Relic' } };
 
   // Special effects. tag: w=weapons a=armor/shield j=jewelry

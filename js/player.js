@@ -2,7 +2,7 @@
 (function () {
   const OW = window.OW, A = OW.ATTRS;
   const FISTS = { kind: 'fists', wep: 1, hands: 1, dmg: 3, slot: 'main', stats: [], fx: [] };
-  OW.WEAPONS.fists = { name: 'Fists', hands: 1, cls: 'melee', school: 'phys', dmg: 3, aps: 1.8, range: 20, arc: 1.4, scale: { str: 1 } };
+  OW.WEAPONS.fists = { name: 'Fists', hands: 1, cls: 'melee', school: 'phys', dmg: 3, aps: 1.8, range: 20, arc: 1.4, sta: 2, scale: { str: 1 } };
   OW.INV_SIZE = 40;
 
   OW.newPlayer = (race) => {
@@ -10,7 +10,7 @@
       race, x: 0, y: 0, vx: 0, vy: 0, aim: 0, face: 1, level: 1, xp: 0, points: 0,
       alloc: {}, perm: { attrs: {}, hpPct: 0, xpPct: 0, dmgPct: 0 }, buffs: [],
       eq: { helm: null, shoulder: null, chest: null, pants: null, boots: null, amulet: null, main: null, off: null, artifact: null, rings: [null, null, null, null] },
-      inv: new Array(OW.INV_SIZE).fill(null), cd: { atk: 0, arc: 0, nova: 0 }, rab: { t: 0, cd: 0 }, hb: null,
+      inv: new Array(OW.INV_SIZE).fill(null), cd: { atk: 0, arc: 0, nova: 0, whirl: 0, heavy: 0, multi: 0, pierce: 0, frost: 0, smite: 0 }, rab: { t: 0, cd: 0 }, hb: null,
       invuln: 0, roll: 0, rollDx: 0, rollDy: 0, stamDelay: 0, hitFlash: 0, swing: null, harvest: 0, harvestT: 0, haste: 0, windReady: 0,
       kills: 0, bossKills: 0, autoDiscard: -1, S: null, up: {}, pendingUp: 0,
     };
@@ -244,12 +244,72 @@
     const p = OW.G.player; if (p.cd.atk > 0 || p.roll > 0) return;
     const main = p.eq.main, off = p.eq.off && p.eq.off.wep ? p.eq.off : null;
     const w = main || (off ? null : FISTS);
-    let aps = 1;
+    let aps = 1, cost = 0;
+    if (w && OW.WEAPONS[w.kind].cls === 'melee') cost += OW.WEAPONS[w.kind].sta || 3;
+    if (off && (!main || main.hands === 1) && OW.WEAPONS[off.kind].cls === 'melee') cost += (OW.WEAPONS[off.kind].sta || 3) * (w ? 0.5 : 1);
+    if (cost > 0) { if (p.stam < cost) { OW.hint('Out of stamina'); p.cd.atk = 0.15; return; } p.stam -= cost; p.stamDelay = Math.max(p.stamDelay, 0.35); }
     if (w) { const d = OW.WEAPONS[w.kind]; aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, w, 1, p.aim); }
     if (off && (!main || main.hands === 1)) { const d = OW.WEAPONS[off.kind]; if (!w) aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, off, w ? 0.5 : 1, p.aim + (w ? 0.08 : 0)); }
     p.cd.atk = 1 / aps;
   };
-  OW.hasSchool = (p, sc) => [p.eq.main, p.eq.off].some((w) => w && w.wep && OW.WEAPONS[w.kind].school === sc);
+  // The wielded (main hand) weapon decides which Q / E abilities you have.
+  OW.abilityGroup = (p) => {
+    const w = p.eq.main || (p.eq.off && p.eq.off.wep ? p.eq.off : null), d = w ? OW.WEAPONS[w.kind] : OW.WEAPONS.fists;
+    return d.cls === 'melee' ? 'melee' : d.school === 'magic' ? 'magic' : d.school === 'divine' ? 'divine' : 'ranged';
+  };
+  OW.hasSchool = (p, sc) => OW.abilityGroup(p) === sc;
+  const wieldW = (p) => p.eq.main || (p.eq.off && p.eq.off.wep ? p.eq.off : null) || FISTS;
+  const hitAll = (p, r, dmg, school, o = {}) => { for (const e of OW.nearEnemies(p.x, p.y, r + 14)) { if (e.dead) continue; if (OW.dist(p.x, p.y, e.x, e.y) > r + e.r) continue; if (o.arc && OW.dist(p.x, p.y, e.x, e.y) > 12 && Math.abs(OW.angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.aim)) > o.arc / 2) continue; OW.hitEnemy(e, dmg, { school, src: o.src || 'weapon' }); if (o.stun) e.stun = Math.max(e.stun || 0, o.stun); if (o.slow) e.slow = { t: o.slow[0], v: o.slow[1] }; } };
+  OW.ABIL = {
+    melee: {
+      q: { name: 'Whirlwind', res: 'stam', cost: () => 28, cd: 2.5, key: 'whirl', run: (p) => {
+        const w = wieldW(p), d = OW.WEAPONS[w.kind] || OW.WEAPONS.fists, r = d.range * 1.15 + 8;
+        p.swing = { t: 0.25, ang: p.aim, arc: OW.TAU, range: r, kind: w.kind }; OW.sfx('swing'); OW.ring(p.x, p.y, r, '#ffffff'); OW.G.shake = Math.max(OW.G.shake, 2);
+        hitAll(p, r, OW.wepBase(p, w) * 1.3 * (1 + 0.3 * (p.up.whirl_dmg || 0)), 'phys');
+      } },
+      e: { name: 'Heavy Strike', res: 'stam', cost: () => 40, cd: 5, key: 'heavy', run: (p) => {
+        const w = wieldW(p), d = OW.WEAPONS[w.kind] || OW.WEAPONS.fists, r = d.range * 1.25, arc = Math.min(OW.TAU, d.arc * 1.1);
+        p.swing = { t: 0.3, ang: p.aim, arc, range: r, kind: w.kind }; OW.sfx('boom'); OW.G.shake = Math.max(OW.G.shake, 4);
+        hitAll(p, r, OW.wepBase(p, w) * 3.2 * (1 + 0.35 * (p.up.heavy_dmg || 0)), 'phys', { arc, stun: 0.6 });
+      } },
+    },
+    ranged: {
+      q: { name: 'Multishot', res: 'stam', cost: () => 24, cd: 2.5, key: 'multi', run: (p) => {
+        const w = wieldW(p), d = OW.WEAPONS[w.kind], n = 5 + 2 * (p.up.multi_proj || 0), dmg = OW.wepBase(p, w) * 0.8; OW.sfx('shoot');
+        for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + (i - (n - 1) / 2) * Math.min(0.2, 1.4 / n), d.speed, dmg, 'phys', '#d8c8a0', { vis: d.vis, life: d.range / d.speed, pierce: d.pierce || 0 });
+      } },
+      e: { name: 'Piercing Shot', res: 'stam', cost: () => 35, cd: 6, key: 'pierce', run: (p) => {
+        const w = wieldW(p), d = OW.WEAPONS[w.kind], sp = d.speed * 1.8; OW.sfx('shoot');
+        OW.pshot(p.x, p.y - 2, p.aim, sp, OW.wepBase(p, w) * 3.2 * (1 + 0.35 * (p.up.pierce_dmg || 0)), 'phys', '#fff0c0', { vis: d.vis, life: d.range * 1.5 / sp, pierce: 99, r: 4 });
+      } },
+    },
+    magic: {
+      q: { name: 'Arcane Bolt', res: 'mana', cost: (p) => Math.round(p.S.maxMana * 0.1 * (1 - 0.2 * (p.up.arc_cost || 0))), key: 'arc', self: () => OW.castArcane() },
+      e: { name: 'Frost Nova', res: 'mana', cost: (p) => Math.round(p.S.maxMana * 0.18), cd: 6, key: 'frost', run: (p) => {
+        const R = 70 * (1 + 0.25 * (p.up.frost_rad || 0)); OW.sfx('nova'); OW.ring(p.x, p.y, R, '#9fe0ff');
+        for (let i = 0; i < 14; i++) OW.burst(p.x + Math.cos(i) * R * 0.6, p.y + Math.sin(i) * R * 0.6, 1, '#bfeaff');
+        hitAll(p, R, 12 * (1 + 0.06 * p.S.A.wis) * 1.5, 'magic', { src: 'spell', stun: 0.5, slow: [3, 0.6] });
+      } },
+    },
+    divine: {
+      q: { name: 'Smite', res: 'faith', cost: (p) => Math.round(p.S.maxFaith * 0.1), cd: 1.2, key: 'smite', run: (p) => {
+        const a = Math.min(240, p.aimD || 150), tx = p.x + Math.cos(p.aim) * a, ty = p.y + Math.sin(p.aim) * a, R = 32;
+        OW.sfx('nova'); OW.ring(tx, ty, R, '#fff0a0'); OW.boom(tx, ty, R, '#fff0a0');
+        const dmg = 30 * (1 + 0.06 * p.S.A.faith) * (1 + 0.35 * (p.up.smite_dmg || 0));
+        for (const e of OW.nearEnemies(tx, ty, R + 14)) if (!e.dead && OW.dist(tx, ty, e.x, e.y) <= R + e.r) OW.hitEnemy(e, dmg, { school: 'divine', src: 'spell' });
+      } },
+      e: { name: 'Holy Nova', res: 'faith', cost: (p) => Math.round(p.S.maxFaith * 0.25 * (1 - 0.2 * (p.up.nov_cost || 0))), key: 'nova', self: () => OW.castNova() },
+    },
+  };
+  OW.castSlot = (slot) => {
+    const p = OW.G.player, d = OW.ABIL[OW.abilityGroup(p)][slot]; if (!d) return;
+    if (d.self) return d.self();
+    if (p.cd[d.key] > 0) return;
+    const c = d.cost(p), pool = d.res;
+    if (p[pool] < c) { OW.hint('Not enough ' + (pool === 'stam' ? 'stamina' : pool)); return; }
+    p[pool] -= c; if (pool === 'stam') p.stamDelay = Math.max(p.stamDelay, 0.5);
+    p.cd[d.key] = d.cd; d.run(p);
+  };
   OW.UPGRADES = [
     { id: 'arc_proj', spell: 'Arcane Bolt', name: 'Arcane Barrage', desc: '+1 projectile per cast', max: 5 },
     { id: 'arc_dmg', spell: 'Arcane Bolt', name: 'Empowered Bolt', desc: '+30% damage', max: 10 },
@@ -260,6 +320,12 @@
     { id: 'nov_pulse', spell: 'Holy Nova', name: 'Echoing Light', desc: '+1 additional pulse', max: 4 },
     { id: 'nov_heal', spell: 'Holy Nova', name: 'Healing Radiance', desc: '+3% max health healed per cast', max: 8 },
     { id: 'nov_cost', spell: 'Holy Nova', name: 'Devotion', desc: '-20% faith cost', max: 4 },
+    { id: 'whirl_dmg', spell: 'Whirlwind', name: 'Cyclone', desc: '+30% damage', max: 10 },
+    { id: 'heavy_dmg', spell: 'Heavy Strike', name: 'Crushing Blow', desc: '+35% damage', max: 10 },
+    { id: 'multi_proj', spell: 'Multishot', name: 'Volley', desc: '+2 projectiles', max: 5 },
+    { id: 'pierce_dmg', spell: 'Piercing Shot', name: 'Impale', desc: '+35% damage', max: 10 },
+    { id: 'frost_rad', spell: 'Frost Nova', name: 'Deep Freeze', desc: '+25% radius', max: 6 },
+    { id: 'smite_dmg', spell: 'Smite', name: 'Wrath', desc: '+35% damage', max: 10 },
   ];
   OW.castArcane = () => {
     const G = OW.G, p = G.player, S = p.S, u = p.up;
@@ -340,11 +406,11 @@
     }
     p.stamDelay -= dt; if (p.stamDelay <= 0) p.stam = Math.min(S.maxStam, p.stam + S.stamRegen * dt);
     if (ml) p.moving = true; else p.moving = false;
-    p.aim = Math.atan2(inp.my - p.y, inp.mx - p.x); p.face = Math.cos(p.aim) >= 0 ? 1 : -1;
+    p.aimD = Math.hypot(inp.mx - p.x, inp.my - p.y); p.aim = Math.atan2(inp.my - p.y, inp.mx - p.x); p.face = Math.cos(p.aim) >= 0 ? 1 : -1;
     if (p.swing) { p.swing.t -= dt; if (p.swing.t <= 0) p.swing = null; }
     if (inp.attack) OW.tryAttack();
-    if (inp.arcane) OW.castArcane();
-    if (inp.nova) { OW.castNova(); inp.nova = false; }
+    if (inp.arcane) OW.castSlot('q');
+    if (inp.nova) { OW.castSlot('e'); inp.nova = false; }
     if (inp.race) { OW.activateRace(); inp.race = false; }
   };
   // ----- equipment -----
