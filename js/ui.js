@@ -187,7 +187,6 @@
     inv.addEventListener('contextmenu', (e) => {
       e.preventDefault(); const el = e.target.closest('[data-inv]'); if (!el) return;
       const p = G().player, i = +el.dataset.inv, it = p.inv[i]; if (!it) return;
-      if (it.rar >= 3 && !confirm(`Discard ${it.name}?`)) return;
       p.inv[i] = null; UI.forge = UI.forge.map((f) => (f === it ? null : f)); UI.renderInv(); tip().className = 'hidden';
     });
   };

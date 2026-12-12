@@ -56,7 +56,9 @@
     S.maxStam = 80 + Av.end * 4; S.stamRegen = 14 + Av.end * 0.6;
     S.armor = (armor + Av.tou * 1.5) * (1 + (fx.armorPct || 0));
     S.dr = Math.min(0.9, S.armor / (S.armor + 60 + lvl * 10) + (fx.dr || 0) + (bf.dr || 0));
-    S.move = 62 * R.speed * (1 + Av.end * 0.004 + (gear.ms || 0) / 100 + (fx.ms || 0) + (bf.ms || 0) - msPen);
+    let msm = 1 + Av.end * 0.004 + (gear.ms || 0) / 100 + (fx.ms || 0) + (bf.ms || 0) - msPen;
+    if (msm > 1.4) msm = 1.4 + (msm - 1.4) * 0.35; // soft cap: diminishing returns above +40%
+    S.move = 62 * R.speed * Math.min(2, msm);
     S.aps = 1 + Av.agi * 0.012 + (gear.as || 0) / 100 + (bf.as || 0) + (p.haste > 0 ? fx.haste || 0 : 0);
     S.dmgPct = (gear.dmg || 0) / 100 + (bf.dmg || 0) + p.perm.dmgPct;
     S.magicPct = (gear.mdmg || 0) / 100 + (fx.arcana || 0) + (bf.arcana || 0) + (p.race === 'elf' ? Math.max(0, elfPct - 50) * 0.005 : 0);
