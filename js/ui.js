@@ -79,8 +79,8 @@
   UI.updateHud = () => {
     const G = OW.G, p = G.player, S = p.S;
     set('b-hp', p.hp / S.maxHp); set('b-mp', p.mana / S.maxMana); set('b-fa', p.faith / S.maxFaith); set('b-st', p.stam / S.maxStam); set('b-xp', p.xp / p.xpNext);
-    txt('t-hp', `${Math.ceil(p.hp)} / ${Math.ceil(S.maxHp)}`); txt('t-mp', `${Math.floor(p.mana)} / ${Math.floor(S.maxMana)}`); txt('t-fa', `${Math.floor(p.faith)} / ${Math.floor(S.maxFaith)}`);
-    txt('t-st', `${Math.floor(p.stam)}`); txt('t-xp', `${OW.fmt(p.xp)} / ${OW.fmt(p.xpNext)}`);
+    txt('t-hp', `Health  ${Math.ceil(p.hp)} / ${Math.ceil(S.maxHp)}`); txt('t-mp', `Mana  ${Math.floor(p.mana)} / ${Math.floor(S.maxMana)}`); txt('t-fa', `Faith  ${Math.floor(p.faith)} / ${Math.floor(S.maxFaith)}`);
+    txt('t-st', `Stamina  ${Math.floor(p.stam)} / ${Math.floor(S.maxStam)}`); txt('t-xp', `XP  ${OW.fmt(p.xp)} / ${OW.fmt(p.xpNext)}`);
     txt('lvl', `Lv ${p.level} ${OW.RACES[p.race].name}`); txt('pts', p.points ? `+${p.points} pts [TAB]` : '');
     txt('time', OW.time(G.time));
     const nx = G.nextEvent - G.time, k = G.eventIdx + 1;
@@ -131,7 +131,7 @@
     const eq = EQ_LAYOUT.map(([k, i]) => { const it = k === 'ring' ? p.eq.rings[i] : p.eq[k]; return slotHtml(it, `data-eq="${k}" data-i="${i}"`, SLOT_LABEL[k]); }).join('');
     const attrs = OW.ATTRS.map((k) => {
       const base = S.A[k], a = OW.ATTR[k];
-      return `<div class="arow" data-attr="${k}"><span style="color:${a.color}">${a.name}</span><b>${Math.round(base * 10) / 10}</b><button class="plus" data-add="${k}" ${p.points ? '' : 'disabled'}>+</button></div>`;
+      return `<div class="arow" data-attr="${k}"><span style="color:${a.color}">${a.name}</span><b>${Math.round(base * 10) / 10}</b><span class="pb">${[['1', '+'], ['10', '+10'], ['100', '+100'], ['all', '+All']].map(([n, l]) => `<button class="plus" data-add="${k}" data-n="${n}" ${p.points ? '' : 'disabled'}>${l}</button>`).join('')}</span></div>`;
     }).join('');
     const luck = S.A.luck, c5 = Math.min(1, luck <= 100 ? luck * 0.005 : 0.5 + (luck - 100) * 0.0025), c25 = luck > 300 ? Math.min(0.5, (luck - 300) * 0.001) : 0;
     const w = p.eq.main || { kind: 'fists', dmg: 3 }; const row = (a, b) => `<div class="srow"><span>${a}</span><b>${b}</b></div>`;
@@ -144,7 +144,7 @@
       p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
     ].join('');
     const inv = p.inv.map((it, i) => slotHtml(it, `data-inv="${i}"`)).join('');
-    const used = p.inv.filter(Boolean).length, ad = ['Off', 'Common', 'Uncommon', 'Rare'][p.autoDiscard + 1];
+    const used = p.inv.filter(Boolean).length, ad = p.autoDiscard < 0 ? 'Off' : 'up to ' + OW.RARITIES[p.autoDiscard].name;
     const fs = (i) => slotHtml(UI.forge[i], `data-forge="${i}"`, 'Mythic Leg.');
     $('#inv').innerHTML = `<div class="panel">
       <div class="col"><h3>Equipment</h3><div class="eqgrid">${eq}</div><p class="dim">Click equipped item to unequip.<br>Two-handed weapons use both hands.</p></div>
@@ -170,9 +170,9 @@
     const refresh = () => { UI.renderInv(); tip().className = 'hidden'; };
     inv.addEventListener('click', (e) => {
       const p = G().player, t = e.target;
-      if (t.dataset.add) { if (p.points > 0) { p.points--; p.alloc[t.dataset.add]++; OW.recalc(p); refresh(); } return; }
+      if (t.dataset.add) { const n = t.dataset.n === 'all' ? p.points : Math.min(+t.dataset.n, p.points); if (n > 0) { p.points -= n; p.alloc[t.dataset.add] += n; OW.recalc(p); refresh(); } return; }
       if (t.id === 'sort') { const items = p.inv.filter(Boolean).sort((a, b) => b.rar - a.rar || a.slot.localeCompare(b.slot) || b.ilvl - a.ilvl); p.inv = items.concat(new Array(OW.INV_SIZE - items.length).fill(null)); return refresh(); }
-      if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= 2 ? -1 : p.autoDiscard + 1; return refresh(); }
+      if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= OW.R_ML ? -1 : p.autoDiscard + 1; return refresh(); }
       if (t.id === 'forge') {
         const [a, b] = UI.forge, r = OW.forge(a, b); if (r.err) { OW.hint(r.err); return; }
         p.inv[p.inv.indexOf(a)] = null; p.inv[p.inv.indexOf(b)] = r.item; UI.forge = [null, null]; OW.msg('Forged: ' + r.item.name, '#fff'); return refresh();

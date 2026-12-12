@@ -154,19 +154,29 @@
   OW.pshot = (x, y, ang, spd, dmg, school, col, o = {}) => {
     OW.G.pproj.push(Object.assign({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, dmg, school, col, life: 1, pierce: 0, r: 3, hit: new Set(), src: 'weapon' }, o));
   };
+  function explode(s, skip) {
+    const ex = s.explode; if (!ex) return;
+    OW.boom(s.x, s.y, ex.r, s.col);
+    for (const t of OW.nearEnemies(s.x, s.y, ex.r)) {
+      if (t === skip || t.dead || OW.dist(s.x, s.y, t.x, t.y) > ex.r + t.r) continue;
+      OW.hitEnemy(t, s.dmg * ex.mult, { school: s.school, noProc: true });
+      if (ex.slow && !t.dead) t.slow = { t: 1.5, v: ex.slow };
+    }
+  }
   OW.updatePProj = (dt) => {
     const G = OW.G, a = G.pproj;
     for (let i = a.length - 1; i >= 0; i--) {
       const s = a[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-      let dead = s.life <= 0 || !G.world.free(s.x, s.y, 1);
+      if (s.trail && G.parts.length < 380 && Math.random() < 0.7) G.parts.push({ x: s.x, y: s.y, vx: OW.rand(-8, 8), vy: OW.rand(-8, 8), t: 0.3, col: Math.random() < 0.5 ? s.col : '#ffffff' });
+      let dead = s.life <= 0 || !G.world.free(s.x, s.y, 1), hitE = null;
       if (!dead) for (const e of OW.nearEnemies(s.x, s.y, s.r + 10)) {
         if (e.dead || s.hit.has(e) || OW.dist(s.x, s.y, e.x, e.y) > e.r + s.r) continue;
-        s.hit.add(e);
+        s.hit.add(e); hitE = e;
         OW.hitEnemy(e, s.dmg, { school: s.school, src: s.src === 'proc' ? 'proc' : 'weapon', noProc: s.src === 'proc' });
-        if (s.aoe) { OW.ring(s.x, s.y, s.aoe, s.col); for (const t of OW.nearEnemies(s.x, s.y, s.aoe)) if (t !== e) OW.hitEnemy(t, s.dmg * 0.6, { school: s.school, noProc: true }); }
+        if (s.explode) explode(s, e);
         if (s.pierce-- <= 0) { dead = true; break; }
       }
-      if (dead) a.splice(i, 1);
+      if (dead) { if (!hitE && s.explode && (s.explodeEnd || !G.world.free(s.x, s.y, 1))) explode(s, null); a.splice(i, 1); }
     }
   };
   // ----- attacks -----
@@ -188,7 +198,7 @@
     if (d.cost) { if (p[res] >= d.cost) p[res] -= d.cost; else dmg *= 0.25; }
     const col = d.school === 'magic' ? '#6aa8ff' : d.school === 'divine' ? '#fff0a0' : '#d8c8a0';
     const shots = d.school !== 'phys' && Math.random() < S.echo ? 2 : 1;
-    for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { life: d.range / d.speed, pierce: d.pierce || 0, aoe: d.aoe, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
+    for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { life: d.range / d.speed, pierce: d.pierce || 0, explode: d.aoe ? { r: d.aoe, mult: 0.6 } : null, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
   }
   OW.tryAttack = () => {
     const p = OW.G.player; if (p.cd.atk > 0 || p.roll > 0) return;
@@ -204,7 +214,8 @@
     if (p.cd.arc > 0) return; if (p.mana < 8) { OW.hint('Not enough mana'); return; }
     p.mana -= 8; p.cd.arc = 0.45;
     const dmg = 14 * (1 + 0.06 * S.A.wis), n = Math.random() < S.echo ? 2 : 1;
-    for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + i * 0.15, 250, dmg, 'magic', '#7ab8ff', { life: 1, pierce: 1, r: 4, src: 'spell' });
+    const er = Math.min(70, 34 + S.A.wis * 0.25);
+    for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + i * 0.15, 230, dmg, 'magic', '#7ab8ff', { life: 0.9, pierce: 0, r: 4, src: 'spell', trail: 1, explodeEnd: true, explode: { r: er, mult: 0.75, slow: 0.3 } });
   };
   OW.castNova = () => {
     const G = OW.G, p = G.player, S = p.S;

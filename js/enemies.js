@@ -9,6 +9,7 @@
   };
   OW.floater = (x, y, text, col, big) => { const G = OW.G; if (G.floaters.length < 80) G.floaters.push({ x, y, text, col, t: 0.8, big }); };
   OW.ring = (x, y, r, col) => OW.G.rings.push({ x, y, r, t: 0.35, max: 0.35, col });
+  OW.boom = (x, y, r, col) => { const G = OW.G; G.booms.push({ x, y, r, t: 0.4, max: 0.4, col }); OW.burst(x, y, 14, col); G.shake = Math.max(G.shake, 1.2); };
   OW.burst = (x, y, n, col) => { const a = OW.G.parts; for (let i = 0; i < n && a.length < 400; i++) { const an = Math.random() * OW.TAU, s = OW.rand(20, 70); a.push({ x, y, vx: Math.cos(an) * s, vy: Math.sin(an) * s, t: OW.rand(0.3, 0.6), col }); } };
 
   // spatial grid
@@ -119,7 +120,47 @@
     }
   };
   // ----- AI -----
-  function step(e, dt, tx, ty, spd) {
+  // Flow field: BFS distance-to-player over walkable tiles, so ground enemies route around trees, walls and water
+  const FR = 48, flow = { dist: null, stamp: null, cur: 0, px: -1, py: -1, q: null };
+  const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  function updateFlow(force) {
+    const G = OW.G, w = G.world, W = w.W, H = w.H, p = G.player;
+    const px = Math.floor(p.x / 16), py = Math.floor(p.y / 16);
+    if (!flow.dist) { flow.dist = new Int16Array(W * H); flow.stamp = new Uint32Array(W * H); flow.q = new Int32Array(W * H); }
+    if (!force && px === flow.px && py === flow.py) return;
+    flow.px = px; flow.py = py; const cur = ++flow.cur, q = flow.q; let h = 0, t = 0;
+    const s0 = py * W + px; flow.dist[s0] = 0; flow.stamp[s0] = cur; q[t++] = s0;
+    while (h < t) {
+      const i = q[h++], x = i % W, y = (i / W) | 0, d = flow.dist[i];
+      if (d >= FR) continue;
+      for (const [dx, dy] of N8) {
+        const nx = x + dx, ny = y + dy; if (w.blocked(nx, ny)) continue;
+        if (dx && dy && (w.blocked(x + dx, y) || w.blocked(x, y + dy))) continue; // no corner cutting
+        const j = ny * W + nx; if (flow.stamp[j] === cur) continue;
+        flow.stamp[j] = cur; flow.dist[j] = d + 1; q[t++] = j;
+      }
+    }
+  }
+  // returns a world point to walk toward, or null if the flow field does not cover this tile
+  function flowTarget(e) {
+    const w = OW.G.world, W = w.W, x = Math.floor(e.x / 16), y = Math.floor(e.y / 16);
+    if (x < 0 || y < 0 || x >= W || y >= w.H) return null;
+    const i = y * W + x; if (flow.stamp[i] !== flow.cur) return null;
+    let best = flow.dist[i], bx = -1, by = -1;
+    for (const [dx, dy] of N8) {
+      const nx = x + dx, ny = y + dy; if (w.blocked(nx, ny)) continue;
+      if (dx && dy && (w.blocked(x + dx, y) || w.blocked(x, y + dy))) continue;
+      const j = ny * W + nx; if (flow.stamp[j] !== flow.cur) continue;
+      if (flow.dist[j] < best) { best = flow.dist[j]; bx = nx; by = ny; }
+    }
+    return bx < 0 ? null : { x: bx * 16 + 8, y: by * 16 + 8 };
+  }
+  function step(e, dt, tx, ty, spd, chase) {
+    if (chase && !(e.def.phase || e.def.fly)) {
+      const pl = OW.G.player, d = Math.hypot(pl.x - e.x, pl.y - e.y);
+      const wp = d > 20 ? flowTarget(e) : null;
+      if (wp) { tx = wp.x; ty = wp.y; }
+    }
     const w = OW.G.world, ang = Math.atan2(ty - e.y, tx - e.x);
     if (e.slow && e.slow.t > 0) spd *= 1 - e.slow.v;
     const mx = Math.cos(ang) * spd * dt, my = Math.sin(ang) * spd * dt;
@@ -129,7 +170,7 @@
   }
   OW.updateEnemies = (dt) => {
     const G = OW.G, p = G.player, list = G.enemies;
-    OW.rebuildGrid();
+    OW.rebuildGrid(); G.flowT = (G.flowT || 0) - dt; updateFlow(G.flowT <= 0); if (G.flowT <= 0) G.flowT = 0.5;
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
       if (e.dead) { list.splice(i, 1); continue; }
@@ -142,10 +183,10 @@
       if (dist > 720) { list.splice(i, 1); continue; }
       if (e.stun > 0) { e.stun -= dt; continue; }
       const d = e.def;
-      if (d.ai === 'melee') step(e, dt, p.x, p.y, e.spd);
+      if (d.ai === 'melee') step(e, dt, p.x, p.y, e.spd, true);
       else if (d.ai === 'swarm') { const a = Math.atan2(dy, dx) + Math.sin(e.t * 4) * 1.1; e.x += Math.cos(a) * e.spd * dt; e.y += Math.sin(a) * e.spd * dt; }
       else if (d.ai === 'ranged' || d.ai === 'summoner') {
-        if (dist > d.shoot.range * 0.75) step(e, dt, p.x, p.y, e.spd);
+        if (dist > d.shoot.range * 0.75) step(e, dt, p.x, p.y, e.spd, true);
         else if (dist < d.shoot.range * 0.4) step(e, dt, e.x - dx, e.y - dy, e.spd * 0.8);
         e.shootT -= dt;
         if (e.shootT <= 0 && dist < d.shoot.range + 20) {
@@ -155,7 +196,7 @@
         }
         if (d.ai === 'summoner') { e.sumT -= dt; if (e.sumT <= 0 && G.enemies.length < 240) { e.sumT = 8; for (let k = 0; k < 2; k++) OW.spawnEnemy('skeleton', e.x + OW.rand(-14, 14), e.y + OW.rand(-14, 14)); OW.burst(e.x, e.y, 8, '#a060ff'); } }
       } else if (d.ai === 'blink') {
-        step(e, dt, p.x, p.y, e.spd); e.blinkT -= dt;
+        step(e, dt, p.x, p.y, e.spd, true); e.blinkT -= dt;
         if (e.blinkT <= 0 && dist > 80) { e.blinkT = OW.rand(3, 5); const a = Math.random() * OW.TAU; OW.burst(e.x, e.y, 6, '#8080c0'); e.x = p.x + Math.cos(a) * 60; e.y = p.y + Math.sin(a) * 60; OW.burst(e.x, e.y, 6, '#8080c0'); }
       }
       // separation
@@ -179,7 +220,7 @@
         const it = d.item;
         if (it.rar <= p.autoDiscard) { a.splice(i, 1); continue; }
         const f = OW.freeSlot(p);
-        if (f < 0) { if (!G.fullWarn || G.time - G.fullWarn > 4) { OW.hint('Inventory full!'); G.fullWarn = G.time; } continue; }
+        if (f < 0) continue;
         p.inv[f] = it; a.splice(i, 1);
         if (it.rar >= 3) OW.msg(`${OW.RARITIES[it.rar].name} found: ${it.name}`, OW.RARITIES[it.rar].color);
         if (OW.UI) OW.UI.invDirty = true;
