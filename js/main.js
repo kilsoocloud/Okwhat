@@ -183,10 +183,17 @@
     const G = OW.G, p = G.player, t = performance.now() / 1000, s = OW.playerSprite(p, p.moving ? 1 + (Math.floor(t * 8) % 2) : 0);
     shadow(x, y + 6, 7, 2.8, 0.42);
     if (p.invuln > 0 && p.roll <= 0 && Math.floor(t * 20) % 2) g.globalAlpha = 0.5;
-    if (p.roll > 0) g.globalAlpha = 0.6;
+    if (p.roll > 0) g.globalAlpha = 0.85;
     if (p.rab.t > 0) { g.fillStyle = p.race === 'orc' ? 'rgba(255,60,30,.25)' : 'rgba(255,230,120,.25)'; g.beginPath(); g.arc(x, y, 11 + Math.sin(t * 10), 0, OW.TAU); g.fill(); }
     const bob = p.moving ? Math.abs(Math.sin(t * 12)) * -1 : 0;
-    g.save(); g.translate(x, R2(y + 6 + bob)); g.scale(p.face, 1); g.drawImage(s, -s.width / 4, -s.height / 2, s.width / 2, s.height / 2); g.restore();
+    if (p.roll > 0) {
+      const k = 1 - p.roll / 0.3, dir = p.rollDx < 0 ? -1 : 1, w2 = s.width / 2, h2 = s.height / 2, cyy = y + 6 - h2 * 0.28;
+      for (let i = 3; i >= 1; i--) { const kk = Math.max(0, k - i * 0.09), tx = x - p.rollDx * i * 9, ty = cyy - p.rollDy * i * 9; g.save(); g.globalAlpha = 0.16; g.translate(tx, ty); g.rotate(kk * OW.TAU * dir); g.scale(p.face * 0.85, 0.85); g.drawImage(s, -w2 / 2, -h2 / 2, w2, h2); g.restore(); }
+      g.save(); g.globalAlpha = 0.95; g.translate(x, cyy - Math.sin(k * Math.PI) * 3); g.rotate(k * OW.TAU * dir); g.scale(p.face * (0.85 + 0.1 * Math.sin(k * Math.PI)), 0.85); g.drawImage(s, -w2 / 2, -h2 / 2, w2, h2); g.restore();
+      if (Math.random() < 0.7) OW.burst && OW.burst(p.x - p.rollDx * 4, p.y + 5, 1, '#8a7a60');
+    } else {
+      g.save(); g.translate(x, R2(y + 6 + bob)); g.scale(p.face, 1); g.drawImage(s, -s.width / 4, -s.height / 2, s.width / 2, s.height / 2); g.restore();
+    }
     if (p.hitFlash > 0) { g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(x - 5, y - 8, 10, 14); } g.globalAlpha = 1;
     const w = p.eq.main && OW.WEAPONS[p.eq.main.kind];
     if (p.swing) { const sw = p.swing; g.strokeStyle = '#fff'; g.globalAlpha = sw.t / 0.16; g.lineWidth = 2; g.beginPath(); g.arc(x, y, sw.range * 0.85, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.lineWidth = 1; g.strokeStyle = '#9ac'; g.beginPath(); g.arc(x, y, sw.range * 0.65, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.globalAlpha = 1; }
