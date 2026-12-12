@@ -29,7 +29,7 @@
     const el = !!o.elite;
     const e = {
       id, def: d, x, y, name: d.name, sprite: id, elite: el, boss: false,
-      maxHp: d.hp * OW.sc.hp(m) * (el ? 8 : 1), dmg: d.dmg * OW.sc.dmg(m) * (el ? 1.8 : 1), spd: d.spd * (el ? 1.1 : 1) * OW.rand(0.92, 1.08),
+      maxHp: d.hp * OW.sc.hp(m) * (el ? 8 : 1), dmg: d.dmg * OW.sc.dmg(m) * (el ? 1.8 : 1), spd: d.spd * (el ? 1.4 : 1) * OW.rand(0.92, 1.08),
       r: d.r * (el ? 1.6 : 1), xp: d.xp * OW.sc.xp(m) * (el ? 2 : 1), flash: 0, stun: 0, slow: null, dots: [], atkT: OW.rand(0, 0.5),
       shootT: OW.rand(0.5, d.shoot ? d.shoot.cd : 1), blinkT: OW.rand(2, 5), sumT: 5, t: Math.random() * 10, dead: false, scale: el ? 2 : 1,
     };
@@ -91,7 +91,7 @@
     const G = OW.G, p = G.player, S = p.S; e.dead = true; G.kills++; p.kills++;
     const roll = OW.xpRoll(S.luck);
     const xp = e.xp * S.xpMult * roll;
-    OW.addXp(xp);
+    OW.addXp(xp); OW.sfx('kill');
     OW.floater(e.x, e.y - 14, '+' + OW.fmt(xp) + ' xp', roll > 1 ? '#ffd040' : '#70d8ff', roll > 1);
     if (roll > 1) { OW.floater(e.x, e.y - 24, `x${roll} XP!`, roll === 25 ? '#ff60ff' : '#ffd040', true); OW.burst(e.x, e.y, 14, '#ffd040'); }
     const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 3 : 1;
@@ -183,21 +183,23 @@
       if (dist > 720) { list.splice(i, 1); continue; }
       if (e.stun > 0) { e.stun -= dt; continue; }
       const d = e.def;
-      if (d.ai === 'melee') step(e, dt, p.x, p.y, e.spd, true);
+      if (e.elite) { e.lungeT = (e.lungeT === undefined ? OW.rand(1, 3) : e.lungeT) - dt; if (e.lunge > 0) e.lunge -= dt; if (e.lungeT <= 0 && dist < 220) { e.lunge = 0.6; e.lungeT = OW.rand(3, 4.5); } }
+      const eSpd = e.spd * (e.lunge > 0 ? 2.4 : 1);
+      if (d.ai === 'melee') step(e, dt, p.x, p.y, eSpd, true);
       else if (d.ai === 'swarm') { const a = Math.atan2(dy, dx) + Math.sin(e.t * 4) * 1.1; e.x += Math.cos(a) * e.spd * dt; e.y += Math.sin(a) * e.spd * dt; }
       else if (d.ai === 'ranged' || d.ai === 'summoner') {
-        if (dist > d.shoot.range * 0.75) step(e, dt, p.x, p.y, e.spd, true);
-        else if (dist < d.shoot.range * 0.4) step(e, dt, e.x - dx, e.y - dy, e.spd * 0.8);
+        if (dist > d.shoot.range * (e.elite ? 0.5 : 0.75)) step(e, dt, p.x, p.y, eSpd, true);
+        else if (!e.elite && dist < d.shoot.range * 0.4) step(e, dt, e.x - dx, e.y - dy, e.spd * 0.8);
         e.shootT -= dt;
         if (e.shootT <= 0 && dist < d.shoot.range + 20) {
-          e.shootT = d.shoot.cd; const a = Math.atan2(dy, dx);
+          e.shootT = d.shoot.cd * (e.elite ? 0.6 : 1); const a = Math.atan2(dy, dx);
           if (d.shoot.ring) for (let k = 0; k < d.shoot.ring; k++) OW.eshot(e.x, e.y, a + (k / d.shoot.ring) * OW.TAU, d.shoot.spd, e.dmg * 0.6, d.shoot.col, { life: 2.5 });
           else OW.eshot(e.x, e.y, a, d.shoot.spd, e.dmg, d.shoot.col);
         }
         if (d.ai === 'summoner') { e.sumT -= dt; if (e.sumT <= 0 && G.enemies.length < 240) { e.sumT = 8; for (let k = 0; k < 2; k++) OW.spawnEnemy('skeleton', e.x + OW.rand(-14, 14), e.y + OW.rand(-14, 14)); OW.burst(e.x, e.y, 8, '#a060ff'); } }
       } else if (d.ai === 'blink') {
-        step(e, dt, p.x, p.y, e.spd, true); e.blinkT -= dt;
-        if (e.blinkT <= 0 && dist > 80) { e.blinkT = OW.rand(3, 5); const a = Math.random() * OW.TAU; OW.burst(e.x, e.y, 6, '#8080c0'); e.x = p.x + Math.cos(a) * 60; e.y = p.y + Math.sin(a) * 60; OW.burst(e.x, e.y, 6, '#8080c0'); }
+        step(e, dt, p.x, p.y, eSpd, true); e.blinkT -= dt;
+        if (e.blinkT <= 0 && dist > 80) { e.blinkT = OW.rand(3, 5) * (e.elite ? 0.5 : 1); const a = Math.random() * OW.TAU; OW.burst(e.x, e.y, 6, '#8080c0'); e.x = p.x + Math.cos(a) * 60; e.y = p.y + Math.sin(a) * 60; OW.burst(e.x, e.y, 6, '#8080c0'); }
       }
       // separation
       for (const o of OW.nearEnemies(e.x, e.y, e.r * 2)) {
@@ -205,7 +207,7 @@
         const ox = e.x - o.x, oy = e.y - o.y, dd = Math.hypot(ox, oy), min = (e.r + o.r) * 0.9;
         if (dd > 0 && dd < min) { const f = ((min - dd) / min) * 30 * dt; const nx = e.x + (ox / dd) * f, ny = e.y + (oy / dd) * f; if (e.def.phase || e.def.fly || G.world.free(nx, ny, e.r * 0.6)) { e.x = nx; e.y = ny; } }
       }
-      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = 0.9; OW.damagePlayer(e.dmg, e); }
+      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = e.elite ? 0.55 : 0.9; OW.damagePlayer(e.dmg, e); }
     }
   };
   // ----- ground items -----
@@ -222,7 +224,7 @@
         const f = OW.freeSlot(p);
         if (f < 0) continue;
         p.inv[f] = it; a.splice(i, 1);
-        if (it.rar >= 3) OW.msg(`${OW.RARITIES[it.rar].name} found: ${it.name}`, OW.RARITIES[it.rar].color);
+        if (it.rar >= 3) { OW.msg(`${OW.RARITIES[it.rar].name} found: ${it.name}`, OW.RARITIES[it.rar].color); OW.sfx('loot', it.rar); } else OW.sfx('pickup');
         if (OW.UI) OW.UI.invDirty = true;
       }
     }

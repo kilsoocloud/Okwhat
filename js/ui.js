@@ -70,6 +70,16 @@
     <button class="btn" id="again">Try again ▸</button></div>`;
     $('#again').onclick = UI.showRace;
   };
+  UI.showUpgrade = () => {
+    const p = OW.G.player, pool = OW.UPGRADES.filter((u) => (p.up[u.id] || 0) < u.max), picks = [];
+    while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    $('#screen').className = ''; $('#screen').innerHTML = `<div class="card wide"><h1>Ability Upgrade</h1><h2>Level ${p.level} reached — choose one permanent spell upgrade</h2><div class="races">` +
+      picks.map((u) => `<div class="race" data-u="${u.id}"><h3>${u.name}</h3><p class="dim">${u.spell}</p><p class="ab"><b>${u.desc}</b></p><p class="dim">Rank ${(p.up[u.id] || 0) + 1} / ${u.max}</p><button class="btn">Choose</button></div>`).join('') + `</div></div>`;
+    document.querySelectorAll('[data-u]').forEach((el) => (el.onclick = () => {
+      p.up[el.dataset.u] = (p.up[el.dataset.u] || 0) + 1; p.pendingUp--; OW.sfx('level'); OW.msg('Upgrade: ' + OW.UPGRADES.find((u) => u.id === el.dataset.u).name, '#ffe070');
+      if (p.pendingUp > 0) UI.showUpgrade(); else { UI.hideScreen(); OW.G.state = 'play'; }
+    }));
+  };
   UI.showPause = () => { $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p></div>`; };
 
   // ---------- HUD ----------
@@ -94,10 +104,11 @@
     } else bb.className = 'hidden';
     const R = OW.RACES[p.race];
     const cdTxt = (t) => (t > 0 ? Math.ceil(t) + 's' : 'RDY');
-    const key = [Math.ceil(p.cd.arc * 2), Math.ceil(p.cd.nova), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
+    const canM = OW.hasSchool(p, 'magic'), canD = OW.hasSchool(p, 'divine');
+    const key = [canM, canD, Math.ceil(p.cd.arc * 2), Math.ceil(p.cd.nova), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
     if (key !== abilKey) {
       abilKey = key;
-      $('#abil').innerHTML = `<div class="ab"><kbd>Q</kbd>Arcane<br>8 mana</div><div class="ab ${p.cd.nova > 0 ? 'cd' : ''}"><kbd>E</kbd>Nova<br>${p.cd.nova > 0 ? cdTxt(p.cd.nova) : '20 faith'}</div>` +
+      $('#abil').innerHTML = `<div class="ab ${canM ? '' : 'dis'}"><kbd>Q</kbd>Arcane<br>${canM ? '8 mana' : 'needs wand/staff'}</div><div class="ab ${canD ? (p.cd.nova > 0 ? 'cd' : '') : 'dis'}"><kbd>E</kbd>Nova<br>${!canD ? 'needs scepter' : p.cd.nova > 0 ? cdTxt(p.cd.nova) : '20 faith'}</div>` +
         (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><kbd>R</kbd>${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</div>` : `<div class="ab on">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</div>`);
       $('#buffs').innerHTML = p.buffs.map((x) => `<span style="border-color:${x.col}">${x.name} ${Math.ceil(x.t)}s</span>`).join('') + (p.harvest ? `<span>Souls ×${p.harvest}</span>` : '');
     }
@@ -140,7 +151,8 @@
       row('Mana', `${Math.floor(S.maxMana)} (+${S.manaRegen.toFixed(1)}/s)`), row('Faith', `${Math.floor(S.maxFaith)} (+${S.faithRegen.toFixed(1)}/s)`), row('Stamina', `${Math.floor(S.maxStam)} (+${S.stamRegen.toFixed(0)}/s)`),
       row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
       row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),
-      row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('25x XP chance', Math.round(c25 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
+      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('25x XP chance', Math.round(c25 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
+      Object.keys(p.up).length ? row('Spell upgrades', Object.entries(p.up).map(([k, v]) => OW.UPGRADES.find((u) => u.id === k).name + ' ×' + v).join(', ')) : '',
       p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
     ].join('');
     const inv = p.inv.map((it, i) => slotHtml(it, `data-inv="${i}"`)).join('');

@@ -8,12 +8,13 @@
   OW.G = null;
 
   OW.startGame = (race) => {
+    OW.audioInit();
     const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], booms: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
     const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
     UI.initMap(); UI.hideScreen(); $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
     UI.invDirty = true; OW.msg(`You are an ${race === 'human' ? 'Human' : OW.RACES[race].name}. Survive.`, '#ddd'); OW.msg('Explore the ruins nearby — shrines and chests await. Tab = inventory', '#aaa');
   };
-  OW.gameOver = () => { const G = OW.G; if (G.state === 'dead') return; G.state = 'dead'; $('#hud').className = 'hidden'; UI.showDeath(G); };
+  OW.gameOver = () => { const G = OW.G; if (G.state === 'dead') return; G.state = 'dead'; OW.sfx('death'); $('#hud').className = 'hidden'; UI.showDeath(G); };
 
   // ---------- input ----------
   const KEYS = { w: 'w', a: 'a', s: 's', d: 'd', arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
@@ -25,6 +26,7 @@
     if (k === 'm' && !e.repeat) { if (G.state === 'play') { G.state = 'map'; $('#mapwrap').className = ''; UI.drawMini(true); } else if (G.state === 'map') { G.state = 'play'; $('#mapwrap').className = 'hidden'; } return; }
     if (G.state !== 'play') return;
     if (KEYS[k]) { inp[KEYS[k]] = 1; e.preventDefault(); }
+    else if (k === 'n') OW.toggleMute();
     else if (k === 'shift') inp.shift = 1;
     else if (k === ' ') { inp.space = true; e.preventDefault(); }
     else if (k === 'q') inp.q = 1;
@@ -53,7 +55,7 @@
   const PROMPT = { chest: 'Open Chest', shrine: 'Pray at Shrine', altar: 'Touch the Altar', secret: 'Investigate', spring: 'Drink from Spring' };
   function interact() {
     const G = OW.G, p = G.player, pr = nearProp(); if (!pr) return;
-    pr.used = true; const L = G.danger, S = p.S;
+    pr.used = true; const L = G.danger, S = p.S; OW.sfx(pr.t === 'chest' ? 'chest' : 'shrine');
     if (pr.t === 'chest') {
       const rolls = [10, 25, 60][pr.tier]; const items = OW.lootRolls(rolls, L, S.luck);
       items.push(OW.guaranteed(L, S.luck, pr.tier === 0 ? 0 : pr.tier === 1 ? 1 : 2)); if (pr.tier === 2) items.push(OW.guaranteed(L, S.luck, 2));
@@ -79,6 +81,7 @@
     inp.mx = inp.sx + G.cam.x; inp.my = inp.sy + G.cam.y;
     OW.updatePlayer(dt, inp);
     if (G.state !== 'play') return;
+    if (p.pendingUp > 0) { G.state = 'upgrade'; inp.attack = false; UI.showUpgrade(); return; }
     OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt);
     for (const a of [G.floaters, G.rings, G.beams, G.booms]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); }
     for (const f of G.floaters) f.y -= 18 * dt;
@@ -192,7 +195,7 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const G = OW.G;
-    if (G && (G.state === 'play' || G.state === 'inv' || G.state === 'paused' || G.state === 'map' || G.state === 'dead')) {
+    if (G && (G.state === 'play' || G.state === 'inv' || G.state === 'paused' || G.state === 'map' || G.state === 'dead' || G.state === 'upgrade')) {
       if (G.state === 'play') update(dt);
       if (G.state !== 'dead' || true) render();
     }
@@ -206,5 +209,6 @@
     level(n = 1) { for (let i = 0; i < n; i++) OW.addXp(OW.G.player.xpNext); },
     boss(i = 0) { OW.spawnBoss(i); },
     god() { OW.G.player.god = true; },
+    upgrade() { OW.G.player.pendingUp++; },
   };
 })();

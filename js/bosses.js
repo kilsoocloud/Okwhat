@@ -115,14 +115,14 @@
     const e = {
       id: d.id, def: { ai: 'boss', phase: 1 }, boss: true, bossIdx: idx, name: (loop ? 'Ascended ' : '') + d.name, sprite: d.sprite, bd: d,
       x: p.x + Math.cos(a) * 200, y: p.y + Math.sin(a) * 200, r: d.r, scale: 1, elite: false,
-      maxHp: 900 * OW.sc.hp(m) * (1 + loop * 0.5), dmg: d.dmg * OW.sc.dmg(m) * (1 + loop * 0.3), spd: d.spd,
-      xp: 300 * OW.sc.xp(m), flash: 0, stun: 0, slow: null, dots: [], atkT: 1, t: 0, dead: false, fight: 0, cdT: 2.5, lock: 0, shield: 0, enraged: false, berserk: false, abil, hidden: 0, dash: null,
+      maxHp: 900 * OW.sc.hp(m) * (1 + loop * 0.5), dmg: d.dmg * OW.sc.dmg(m) * (1 + loop * 0.3), spd: d.spd * 1.45,
+      xp: 300 * OW.sc.xp(m), flash: 0, stun: 0, slow: null, dots: [], atkT: 1, t: 0, dead: false, fight: 0, cdT: 1.5, lock: 0, shield: 0, enraged: false, berserk: false, abil, hidden: 0, dash: null,
     };
     e.hp = e.maxHp; G.enemies.push(e); G.boss = e; G.hazards.length = 0;
-    OW.msg(`⚠ ${e.name} approaches!`, '#30e0ff'); G.shake = 4;
+    OW.msg(`⚠ ${e.name} approaches!`, '#30e0ff'); G.shake = 4; OW.sfx('boss');
   };
   function enrage(e) {
-    e.enraged = true; e.spd *= 1.35; OW.msg(`${e.bd.enrage}! ${e.name} is enraged!`, '#ff4040'); OW.burst(e.x, e.y, 40, '#ff3030'); OW.ring(e.x, e.y, 80, '#ff3030'); OW.G.shake = 6;
+    OW.sfx('enrage'); e.enraged = true; e.spd *= 1.35; OW.msg(`${e.bd.enrage}! ${e.name} is enraged!`, '#ff4040'); OW.burst(e.x, e.y, 40, '#ff3030'); OW.ring(e.x, e.y, 80, '#ff3030'); OW.G.shake = 6;
     e.cdT = 0.5; e.lock = 0;
   }
   OW.updateBoss = (e, dt, dist) => {
@@ -146,17 +146,17 @@
         const keys = Object.keys(e.abil), w = keys.map((k) => e.abil[k] * (k === 'ward' && (e.shield > 0 || e.enraged) ? 0 : 1)); let t = w.reduce((a, b) => a + b, 0), r = Math.random() * t, pick = keys[0];
         for (let i = 0; i < keys.length; i++) if ((r -= w[i]) < 0) { pick = keys[i]; break; }
         A[pick](e);
-        e.cdT = e.bd.cd * (e.enraged ? 0.65 : 1) * (e.berserk ? 0.75 : 1) + e.lock;
+        e.cdT = e.bd.cd * 0.7 * (e.enraged ? 0.65 : 1) * (e.berserk ? 0.75 : 1) + e.lock * 0.8;
       }
     }
     if (e.enraged && e.id === 'warden') { e.rageT = (e.rageT || 0) - dt; if (e.rageT <= 0) { e.rageT = 2.5; hz(Object.assign({ r: 26, delay: 0.8, life: 6, tick: 0.5, dmg: bd(e, 0.2), col: '#ff5010' }, around(60))); } }
     if (e.shield > 0 && e.id === 'lich' && Math.random() < dt * 0.3) OW.burst(e.x, e.y, 2, '#88aaff');
-    if (dist < e.r + 8 && e.atkT <= 0) { e.atkT = 1.2; OW.damagePlayer(bd(e, 0.7), e); }
+    if (dist < e.r + 8 && e.atkT <= 0) { e.atkT = 0.8; OW.damagePlayer(bd(e, 0.7), e); }
   };
   OW.onBossDeath = (e) => {
     const G = OW.G, p = G.player;
     G.boss = null; p.bossKills++; G.hazards.length = 0; G.eproj.length = 0; G.blind = 0;
-    OW.msg(`${e.name} has fallen!`, '#30e0ff'); OW.ring(e.x, e.y, 120, '#30e0ff'); G.shake = 6;
+    OW.msg(`${e.name} has fallen!`, '#30e0ff'); OW.sfx('bossdown'); OW.ring(e.x, e.y, 120, '#30e0ff'); G.shake = 6;
     p.hp = Math.min(p.S.maxHp, p.hp + p.S.maxHp * 0.3);
     OW.addDrop(OW.guaranteed(G.danger, p.S.luck, 2), e.x, e.y, 300);
     OW.addDrop(OW.guaranteed(G.danger, p.S.luck, 2), e.x, e.y, 300);

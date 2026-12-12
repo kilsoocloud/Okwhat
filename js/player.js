@@ -12,7 +12,7 @@
       eq: { helm: null, shoulder: null, chest: null, pants: null, boots: null, amulet: null, main: null, off: null, artifact: null, rings: [null, null, null, null] },
       inv: new Array(OW.INV_SIZE).fill(null), cd: { atk: 0, arc: 0, nova: 0 }, rab: { t: 0, cd: 0 }, hb: null,
       invuln: 0, roll: 0, rollDx: 0, rollDy: 0, stamDelay: 0, hitFlash: 0, swing: null, harvest: 0, harvestT: 0, haste: 0, windReady: 0,
-      kills: 0, bossKills: 0, autoDiscard: -1, S: null,
+      kills: 0, bossKills: 0, autoDiscard: -1, S: null, up: {}, pendingUp: 0,
     };
     A.forEach((k) => (p.alloc[k] = 0));
     p.eq.main = OW.starterItem(R.start);
@@ -48,7 +48,7 @@
     const lvl = G ? G.danger : 1;
     const elfPct = p.race === 'elf' ? 15 + Av.end : 0;
     const S = { A: Av, fx, gear, bf };
-    S.maxHp = (60 + Av.tou * 8 + p.level * 6 + (gear.hp || 0)) * R.hpMul * (1 + (fx.hpPct || 0) + p.perm.hpPct);
+    S.maxHp = (60 + Av.tou * 8 + (gear.hp || 0)) * R.hpMul * (1 + (fx.hpPct || 0) + p.perm.hpPct);
     S.maxMana = 30 + Av.wis * 4 + (gear.mana || 0);
     S.manaRegen = (1.5 + Av.wis * 0.12) * (1 + elfPct / 100);
     S.maxFaith = 20 + Av.faith * 3 + (gear.fmax || 0);
@@ -87,6 +87,7 @@
     while (p.xp >= p.xpNext) {
       p.xp -= p.xpNext; p.level++; p.points += 3; p.xpNext = OW.xpNeed(p.level);
       OW.recalc(p); p.hp = Math.min(p.S.maxHp, p.hp + p.S.maxHp * 0.25);
+      OW.sfx('level'); if (p.level % 100 === 0) p.pendingUp++;
       OW.msg(`LEVEL ${p.level}! +3 attribute points (TAB)`, '#ffe070'); OW.ring(p.x, p.y, 30, '#ffe070');
     }
   };
@@ -135,7 +136,7 @@
     if (e.dead || (e.boss && e.hidden > 0)) return;
     if (e.boss && e.shield > 0) { e.shield -= d; OW.floater(e.x, e.y - 14, 'WARDED', '#88aaff'); if (e.shield <= 0) { e.shield = 0; OW.msg('Ward broken!', '#88ccff'); } return; }
     e.hp -= d; e.flash = 0.08; e.aggro = 1;
-    OW.floater(e.x + OW.rand(-5, 5), e.y - e.r - 6, OW.fmt(d), crit ? '#ffd040' : '#ffffff', crit);
+    OW.floater(e.x + OW.rand(-5, 5), e.y - e.r - 6, OW.fmt(d), crit ? '#ffd040' : '#ffffff', crit); OW.sfx(crit ? 'crit' : 'hit');
     if (e.hp <= 0) OW.killEnemy(e);
   };
   OW.damagePlayer = (a, src) => {
@@ -144,7 +145,7 @@
     if (Math.random() < S.dodge) { OW.floater(p.x, p.y - 12, 'EVADE', '#80ffd0'); return; }
     let d = a * (1 - S.dr);
     if (S.block && Math.random() < S.block) { d *= 0.5; OW.floater(p.x, p.y - 18, 'BLOCK', '#a0b0ff'); }
-    p.hp -= d; p.hitFlash = 0.15; p.invuln = 0.12; G.shake = Math.max(G.shake, Math.min(4, 1 + d / S.maxHp * 10));
+    p.hp -= d; p.hitFlash = 0.15; p.invuln = 0.12; OW.sfx('hurt'); G.shake = Math.max(G.shake, Math.min(4, 1 + d / S.maxHp * 10));
     OW.floater(p.x, p.y - 10, '-' + OW.fmt(d), '#ff5050');
     if (S.thorns && src && src.hp > 0 && !src.dead) OW.dealDamage(src, d * S.thorns, false);
     if (p.hp <= 0) {
@@ -158,7 +159,7 @@
   };
   function explode(s, skip) {
     const ex = s.explode; if (!ex) return;
-    OW.boom(s.x, s.y, ex.r, s.col);
+    OW.boom(s.x, s.y, ex.r, s.col); OW.sfx('boom');
     for (const t of OW.nearEnemies(s.x, s.y, ex.r)) {
       if (t === skip || t.dead || OW.dist(s.x, s.y, t.x, t.y) > ex.r + t.r) continue;
       OW.hitEnemy(t, s.dmg * ex.mult, { school: s.school, noProc: true });
@@ -186,6 +187,7 @@
     const d = OW.WEAPONS[w.kind] || OW.WEAPONS.fists, S = p.S;
     let dmg = OW.wepBase(p, w) * mult;
     if (d.cls === 'melee') {
+      if (mult >= 1) OW.sfx('swing');
       if (mult >= 1) p.swing = { t: 0.16, ang, arc: d.arc, range: d.range, kind: w.kind };
       for (const e of OW.nearEnemies(p.x, p.y, d.range + 14)) {
         if (e.dead) continue;
@@ -196,6 +198,7 @@
       }
       return;
     }
+    if (mult >= 1) OW.sfx('shoot');
     const res = d.school === 'divine' ? 'faith' : 'mana';
     if (d.cost) { if (p[res] >= d.cost) p[res] -= d.cost; else dmg *= 0.25; }
     const col = d.school === 'magic' ? '#6aa8ff' : d.school === 'divine' ? '#fff0a0' : '#d8c8a0';
@@ -211,21 +214,40 @@
     if (off && (!main || main.hands === 1)) { const d = OW.WEAPONS[off.kind]; if (!w) aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, off, w ? 0.5 : 1, p.aim + (w ? 0.08 : 0)); }
     p.cd.atk = 1 / aps;
   };
+  OW.hasSchool = (p, sc) => [p.eq.main, p.eq.off].some((w) => w && w.wep && OW.WEAPONS[w.kind].school === sc);
+  OW.UPGRADES = [
+    { id: 'arc_proj', spell: 'Arcane Bolt', name: 'Arcane Barrage', desc: '+1 projectile per cast', max: 5 },
+    { id: 'arc_dmg', spell: 'Arcane Bolt', name: 'Empowered Bolt', desc: '+30% damage', max: 10 },
+    { id: 'arc_rad', spell: 'Arcane Bolt', name: 'Wide Detonation', desc: '+25% explosion radius', max: 6 },
+    { id: 'arc_cost', spell: 'Arcane Bolt', name: 'Efficient Casting', desc: '-20% mana cost', max: 4 },
+    { id: 'nov_dmg', spell: 'Holy Nova', name: 'Searing Light', desc: '+35% damage', max: 10 },
+    { id: 'nov_rad', spell: 'Holy Nova', name: 'Radiant Reach', desc: '+25% radius', max: 6 },
+    { id: 'nov_pulse', spell: 'Holy Nova', name: 'Echoing Light', desc: '+1 additional pulse', max: 4 },
+    { id: 'nov_heal', spell: 'Holy Nova', name: 'Healing Radiance', desc: '+3% max health healed per cast', max: 8 },
+    { id: 'nov_cost', spell: 'Holy Nova', name: 'Devotion', desc: '-20% faith cost', max: 4 },
+  ];
   OW.castArcane = () => {
-    const G = OW.G, p = G.player, S = p.S;
-    if (p.cd.arc > 0) return; if (p.mana < 8) { OW.hint('Not enough mana'); return; }
-    p.mana -= 8; p.cd.arc = 0.45;
-    const dmg = 14 * (1 + 0.06 * S.A.wis), n = Math.random() < S.echo ? 2 : 1;
-    const er = Math.min(70, 34 + S.A.wis * 0.25);
-    for (let i = 0; i < n; i++) OW.pshot(p.x, p.y - 2, p.aim + i * 0.15, 230, dmg, 'magic', '#7ab8ff', { life: 0.9, pierce: 0, r: 4, src: 'spell', trail: 1, explodeEnd: true, explode: { r: er, mult: 0.75, slow: 0.3 } });
+    const G = OW.G, p = G.player, S = p.S, u = p.up;
+    if (p.cd.arc > 0) return;
+    if (!OW.hasSchool(p, 'magic')) { OW.hint('Arcane Bolt needs a magic weapon (wand or staff)'); return; }
+    const cost = 8 * (1 - 0.2 * (u.arc_cost || 0));
+    if (p.mana < cost) { OW.hint('Not enough mana'); return; }
+    p.mana -= cost; p.cd.arc = 0.45; OW.sfx('arcane');
+    const dmg = 14 * (1 + 0.06 * S.A.wis) * (1 + 0.3 * (u.arc_dmg || 0)), er = Math.min(110, (34 + S.A.wis * 0.25) * (1 + 0.25 * (u.arc_rad || 0)));
+    const proj = 1 + (u.arc_proj || 0), casts = Math.random() < S.echo ? 2 : 1;
+    for (let k = 0; k < casts; k++) for (let i = 0; i < proj; i++)
+      OW.pshot(p.x, p.y - 2, p.aim + (i - (proj - 1) / 2) * 0.22 + k * 0.1, 230, dmg, 'magic', '#7ab8ff', { life: 0.9, pierce: 0, r: 4, src: 'spell', trail: 1, explodeEnd: true, explode: { r: er, mult: 0.75, slow: 0.3 } });
   };
   OW.castNova = () => {
-    const G = OW.G, p = G.player, S = p.S;
-    if (p.cd.nova > 0) return; if (p.faith < 20) { OW.hint('Not enough faith'); return; }
-    p.faith -= 20; p.cd.nova = 3;
-    const dmg = 18 * (1 + 0.06 * S.A.faith), n = Math.random() < S.echo ? 2 : 1;
-    for (let k = 0; k < n; k++) setTimeout(() => { if (G.state !== 'play') return; OW.ring(p.x, p.y, 85, '#fff0a0'); for (const e of OW.nearEnemies(p.x, p.y, 90)) OW.hitEnemy(e, dmg, { school: 'divine', src: 'spell' }); }, k * 150);
-    p.hp = Math.min(S.maxHp, p.hp + S.maxHp * 0.04);
+    const G = OW.G, p = G.player, S = p.S, u = p.up;
+    if (p.cd.nova > 0) return;
+    if (!OW.hasSchool(p, 'divine')) { OW.hint('Holy Nova needs a faith weapon (scepter)'); return; }
+    const cost = 20 * (1 - 0.2 * (u.nov_cost || 0));
+    if (p.faith < cost) { OW.hint('Not enough faith'); return; }
+    p.faith -= cost; p.cd.nova = 3; OW.sfx('nova');
+    const dmg = 18 * (1 + 0.06 * S.A.faith) * (1 + 0.35 * (u.nov_dmg || 0)), R = 85 * (1 + 0.25 * (u.nov_rad || 0)), pulses = 1 + (u.nov_pulse || 0) + (Math.random() < S.echo ? 1 : 0);
+    for (let k = 0; k < pulses; k++) setTimeout(() => { if (G.state !== 'play') return; OW.ring(p.x, p.y, R, '#fff0a0'); for (const e of OW.nearEnemies(p.x, p.y, R + 5)) OW.hitEnemy(e, dmg, { school: 'divine', src: 'spell' }); }, k * 200);
+    p.hp = Math.min(S.maxHp, p.hp + S.maxHp * (0.04 + 0.03 * (u.nov_heal || 0)));
   };
   OW.activateRace = () => {
     const G = OW.G, p = G.player, R = OW.RACES[p.race];
