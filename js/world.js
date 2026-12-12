@@ -61,7 +61,7 @@
         if (edge && !r.start) {
           const door = (x === x0 + (r.w >> 1) && (y === y0 || y === y0 + r.h - 1)) || (y === y0 + (r.h >> 1) && (x === x0 || x === x0 + r.w - 1));
           tiles[i] = !door && rng() > 0.28 ? TL.WALL : TL.RUIN;
-        } else { tiles[i] = TL.RUIN; if (!edge && rng() < 0.07) obj[i] = OB.PILLAR; }
+        } else { tiles[i] = TL.RUIN; if (!edge && !r.start && rng() < 0.07) obj[i] = OB.PILLAR; }
       }
       const px = (r.x) * T + 8, py = (r.y) * T + 8;
       obj[idx(Math.floor(r.x), Math.floor(r.y))] = 0;
@@ -181,6 +181,11 @@
       tile(px, py) { const tx = Math.floor(px / T), ty = Math.floor(py / T); return tx < 0 || ty < 0 || tx >= W || ty >= H ? TL.WALL : tiles[ty * W + tx]; },
       biomeAt(px, py) { const tx = OW.clamp(Math.floor(px / T), 0, W - 1), ty = OW.clamp(Math.floor(py / T), 0, H - 1); return OW.BIOMES[biome[ty * W + tx]]; },
       free(x, y, r) { return !(this.blocked(Math.floor((x - r) / T), Math.floor((y - r) / T)) || this.blocked(Math.floor((x + r) / T), Math.floor((y - r) / T)) || this.blocked(Math.floor((x - r) / T), Math.floor((y + r) / T)) || this.blocked(Math.floor((x + r) / T), Math.floor((y + r) / T))); },
+      nearestFree(x, y, r) {
+        if (this.free(x, y, r)) return { x, y };
+        for (let d = 4; d <= 160; d += 4) for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (this.free(nx, ny, r)) return { x: nx, y: ny }; }
+        return { x, y };
+      },
       move(e, dx, dy, r) { if (this.free(e.x + dx, e.y, r)) e.x += dx; if (this.free(e.x, e.y + dy, r)) e.y += dy; },
       slow(px, py) { const t = this.tile(px, py); return t === TL.SHALLOW ? 0.6 : t === TL.MUD ? 0.85 : t === TL.SNOW ? 0.9 : t === TL.ROAD ? 1.1 : 1; },
     };

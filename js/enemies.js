@@ -34,6 +34,7 @@
       shootT: OW.rand(0.5, d.shoot ? d.shoot.cd : 1), blinkT: OW.rand(2, 5), sumT: 5, t: Math.random() * 10, dead: false, scale: el ? 2 : 1,
     };
     e.hp = e.maxHp;
+    if (!d.phase && !d.fly) { const q = G.world.nearestFree(e.x, e.y, e.r * 0.7); e.x = q.x; e.y = q.y; }
     G.enemies.push(e); return e;
   };
   function pickType(m, biome) {
@@ -182,6 +183,7 @@
       const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy);
       if (e.boss) { OW.updateBoss(e, dt, dist); continue; }
       if (dist > 720) { list.splice(i, 1); continue; }
+      if (!e.def.phase && !e.def.fly && !G.world.free(e.x, e.y, e.r * 0.7)) { const q = G.world.nearestFree(e.x, e.y, e.r * 0.7); e.x = q.x; e.y = q.y; }
       if (e.stun > 0) { e.stun -= dt; continue; }
       const d = e.def;
       if (e.elite) { e.lungeT = (e.lungeT === undefined ? OW.rand(1, 3) : e.lungeT) - dt; if (e.lunge > 0) e.lunge -= dt; if (e.lungeT <= 0 && dist < 220) { e.lunge = 0.6; e.lungeT = OW.rand(3, 4.5); } }

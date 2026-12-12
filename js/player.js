@@ -296,6 +296,7 @@
   // ----- per-frame -----
   OW.updatePlayer = (dt, inp) => {
     const G = OW.G, p = G.player, S = p.S, w = G.world;
+    if (!w.free(p.x, p.y, 5)) { const q = w.nearestFree(p.x, p.y, 5); p.x = q.x; p.y = q.y; }
     for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
     p.invuln = Math.max(0, p.invuln - dt); p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.rab.cd > 0) p.rab.cd -= dt;
