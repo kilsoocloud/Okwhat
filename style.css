@@ -62,3 +62,5 @@ h2{margin:.2em 0 .8em;font-size:1.1em;color:var(--dim);font-weight:normal}h3{mar
 /* tooltip */
 #tip{position:fixed;z-index:50;pointer-events:none;background:#0d0b14f4;border:2px solid var(--gold);padding:.4em .7em;max-width:22em;font-size:18px;line-height:1.15;box-shadow:0 0 12px #000}
 #tip .tn{font-size:1.25em}#tip .ts{color:var(--dim);font-size:.85em}#tip .tst{color:#9fd0ff}#tip .tfx{color:#ffcf60;margin-top:.15em}
+
+.vol{margin-top:1.2em;font-size:1.1em}.vol input{width:240px;margin-top:.4em;accent-color:#9aa;cursor:pointer}

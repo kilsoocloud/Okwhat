@@ -80,7 +80,11 @@
       if (p.pendingUp > 0) UI.showUpgrade(); else { UI.hideScreen(); OW.G.state = 'play'; }
     }));
   };
-  UI.showPause = () => { $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p></div>`; };
+  UI.showPause = () => { $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p>
+    <p class="vol"><label>Volume <b id="volv">${Math.round(OW.volume * 100)}%</b><br><input id="vol" type="range" min="0" max="100" step="5" value="${Math.round(OW.volume * 100)}"></label></p></div>`;
+    const v = $('#vol'); v.oninput = () => { OW.setVolume(v.value / 100); $('#volv').textContent = v.value + '%'; };
+    v.onchange = () => { OW.sfx('pickup'); v.blur(); };
+  };
 
   // ---------- HUD ----------
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.style.width = Math.max(0, Math.min(100, v * 100)) + '%'; };

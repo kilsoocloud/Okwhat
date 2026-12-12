@@ -6,11 +6,13 @@
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0.22; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 0.22 * OW.volume; master.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { ctx = null; }
   };
+  OW.volume = 1; try { const v = parseFloat(localStorage.getItem('hollowfall_vol')); if (v >= 0 && v <= 1) OW.volume = v; } catch (e) {}
+  OW.setVolume = (v) => { OW.volume = Math.max(0, Math.min(1, v)); if (master) master.gain.value = 0.22 * OW.volume; try { localStorage.setItem('hollowfall_vol', OW.volume); } catch (e) {} };
   OW.toggleMute = () => { muted = !muted; OW.msg(muted ? 'Sound off (N)' : 'Sound on (N)', '#aaa'); };
   function tone(f0, f1, dur, type, vol, delay) {
     if (!ctx) return; const t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
