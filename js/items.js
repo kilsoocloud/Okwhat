@@ -188,7 +188,7 @@
     h += `<div class="ts">${sub} · iLvl ${it.ilvl}</div>`;
     if (w) {
       h += `<div>Damage <b>${OW.fmt(it.dmg)}</b> · ${w.aps.toFixed(2)}/s base</div>`;
-      h += `<div class="ts">Scales: ${Object.entries(w.scale).map(([k, v]) => `${OW.ATTR[k].name} ${Math.round(v * 100)}%`).join(', ')}${w.cost ? ' · costs ' + (w.school === 'divine' ? 'faith' : 'mana') : ''}</div>`;
+      h += `<div class="ts">Scales: ${Object.entries(w.scale).map(([k, v]) => `${OW.ATTR[k].name} ${Math.round(v * 100)}%`).join(', ')}${w.cost ? ' · costs ' + Math.round(w.cost * 100) + '% of max ' + (w.school === 'divine' ? 'faith' : 'mana') + ' per shot' : ''}</div>`;
       if (P && it.slot === 'main' || P && it.slot === 'off') { const d = OW.estDps(P, it); h += `<div>Est. DPS <b>${OW.fmt(d)}</b></div>`; }
     }
     if (it.armor) h += `<div>Armor <b>${it.armor}</b></div>`;

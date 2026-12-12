@@ -105,10 +105,11 @@
     const R = OW.RACES[p.race];
     const cdTxt = (t) => (t > 0 ? Math.ceil(t) + 's' : 'RDY');
     const canM = OW.hasSchool(p, 'magic'), canD = OW.hasSchool(p, 'divine');
-    const key = [canM, canD, Math.ceil(p.cd.arc * 2), Math.ceil(p.cd.nova), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
+    const arcC = Math.round(S.maxMana * 0.1 * (1 - 0.2 * (p.up.arc_cost || 0))), novC = Math.round(S.maxFaith * 0.25 * (1 - 0.2 * (p.up.nov_cost || 0)));
+    const key = [canM, canD, arcC, novC, Math.ceil(p.cd.arc * 2), Math.ceil(p.cd.nova), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
     if (key !== abilKey) {
       abilKey = key;
-      $('#abil').innerHTML = `<div class="ab ${canM ? '' : 'dis'}"><kbd>Q</kbd>Arcane<br>${canM ? '8 mana' : 'needs wand/staff'}</div><div class="ab ${canD ? (p.cd.nova > 0 ? 'cd' : '') : 'dis'}"><kbd>E</kbd>Nova<br>${!canD ? 'needs scepter' : p.cd.nova > 0 ? cdTxt(p.cd.nova) : '20 faith'}</div>` +
+      $('#abil').innerHTML = `<div class="ab ${canM ? '' : 'dis'}"><kbd>Q</kbd>Arcane<br>${canM ? arcC + ' mana' : 'needs wand/staff'}</div><div class="ab ${canD ? (p.cd.nova > 0 ? 'cd' : '') : 'dis'}"><kbd>E</kbd>Nova<br>${!canD ? 'needs scepter' : p.cd.nova > 0 ? cdTxt(p.cd.nova) : novC + ' faith'}</div>` +
         (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><kbd>R</kbd>${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</div>` : `<div class="ab on">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</div>`);
       $('#buffs').innerHTML = p.buffs.map((x) => `<span style="border-color:${x.col}">${x.name} ${Math.ceil(x.t)}s</span>`).join('') + (p.harvest ? `<span>Souls ×${p.harvest}</span>` : '');
     }

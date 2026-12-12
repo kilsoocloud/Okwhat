@@ -70,7 +70,7 @@
     S.hpRegen = (gear.hpr || 0) + (fx.regen || 0) * S.maxHp + (bf.regen || 0) * S.maxHp;
     S.block = block; S.dodge = fx.dodge || 0; S.thorns = fx.thorns || 0; S.dbl = fx.dbl || 0; S.chain = fx.chain || 0;
     S.exec = fx.exec || 0; S.ls = fx.ls || 0; S.bane = fx.bane || 0; S.spec = fx.spec || 0; S.echo = fx.echo || 0; S.shock = fx.shock || 0;
-    S.leech = fx.leech || 0; S.bleed = fx.bleed || 0; S.burn = fx.burn || 0; S.chill = fx.chill || 0; S.wind = fx.wind || 0;
+    S.bleed = fx.bleed || 0; S.burn = fx.burn || 0; S.chill = fx.chill || 0; S.wind = fx.wind || 0;
     S.magnet = 1 + (fx.magnet || 0); S.explode = fx.explode || 0; S.harvestV = fx.harvest || 0; S.luck = Av.luck;
     const old = p.S; p.S = S;
     if (old) { p.hp = Math.min(p.hp, S.maxHp); } return S;
@@ -115,7 +115,6 @@
     OW.dealDamage(e, d, crit);
     if (o.src === 'weapon' && !o.noProc) {
       if (S.ls) p.hp = Math.min(S.maxHp, p.hp + d * S.ls);
-      if (S.leech) { p.mana = Math.min(S.maxMana, p.mana + S.leech); p.faith = Math.min(S.maxFaith, p.faith + S.leech); }
       if (S.dbl && Math.random() < S.dbl) OW.hitEnemy(e, base, { school: o.school, src: 'weapon', noProc: true });
       if (S.bleed) e.dots.push({ t: 3, dps: (d * S.bleed) / 3, col: '#c02020' });
       if (S.burn) e.dots.push({ t: 3, dps: (d * S.burn) / 3, col: '#ff8020' });
@@ -200,7 +199,7 @@
     }
     if (mult >= 1) OW.sfx('shoot');
     const res = d.school === 'divine' ? 'faith' : 'mana';
-    if (d.cost) { if (p[res] >= d.cost) p[res] -= d.cost; else dmg *= 0.25; }
+    if (d.cost) { const c = d.cost * (res === 'faith' ? S.maxFaith : S.maxMana); if (p[res] >= c) p[res] -= c; else dmg *= 0.25; }
     const col = d.school === 'magic' ? '#6aa8ff' : d.school === 'divine' ? '#fff0a0' : '#d8c8a0';
     const shots = d.school !== 'phys' && Math.random() < S.echo ? 2 : 1;
     for (let i = 0; i < shots; i++) OW.pshot(p.x, p.y - 2, ang + (i ? 0.12 : 0), d.speed, dmg, d.school, col, { life: d.range / d.speed, pierce: d.pierce || 0, explode: d.aoe ? { r: d.aoe, mult: 0.6 } : null, r: d.aoe ? 4 : 3, src: 'weapon', stun: d.stun });
@@ -230,7 +229,7 @@
     const G = OW.G, p = G.player, S = p.S, u = p.up;
     if (p.cd.arc > 0) return;
     if (!OW.hasSchool(p, 'magic')) { OW.hint('Arcane Bolt needs a magic weapon (wand or staff)'); return; }
-    const cost = 8 * (1 - 0.2 * (u.arc_cost || 0));
+    const cost = S.maxMana * 0.10 * (1 - 0.2 * (u.arc_cost || 0));
     if (p.mana < cost) { OW.hint('Not enough mana'); return; }
     p.mana -= cost; p.cd.arc = 0.45; OW.sfx('arcane');
     const dmg = 14 * (1 + 0.06 * S.A.wis) * (1 + 0.3 * (u.arc_dmg || 0)), er = Math.min(110, (34 + S.A.wis * 0.25) * (1 + 0.25 * (u.arc_rad || 0)));
@@ -242,7 +241,7 @@
     const G = OW.G, p = G.player, S = p.S, u = p.up;
     if (p.cd.nova > 0) return;
     if (!OW.hasSchool(p, 'divine')) { OW.hint('Holy Nova needs a faith weapon (scepter)'); return; }
-    const cost = 20 * (1 - 0.2 * (u.nov_cost || 0));
+    const cost = S.maxFaith * 0.25 * (1 - 0.2 * (u.nov_cost || 0));
     if (p.faith < cost) { OW.hint('Not enough faith'); return; }
     p.faith -= cost; p.cd.nova = 3; OW.sfx('nova');
     const dmg = 18 * (1 + 0.06 * S.A.faith) * (1 + 0.35 * (u.nov_dmg || 0)), R = 85 * (1 + 0.25 * (u.nov_rad || 0)), pulses = 1 + (u.nov_pulse || 0) + (Math.random() < S.echo ? 1 : 0);

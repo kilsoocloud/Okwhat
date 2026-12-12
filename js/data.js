@@ -85,9 +85,9 @@
     halberd: W({ name: 'Halberd', hands: 2, cls: 'melee', school: 'phys', dmg: 20, aps: 1.1, range: 62, arc: 0.7, scale: { str: 0.7, agi: 0.3 } }),
     bow: W({ name: 'Bow', hands: 2, cls: 'ranged', school: 'phys', dmg: 9, aps: 1.7, speed: 270, range: 230, scale: { agi: 0.8, str: 0.2 } }),
     crossbow: W({ name: 'Crossbow', hands: 2, cls: 'ranged', school: 'phys', dmg: 24, aps: 0.8, speed: 350, range: 270, pierce: 2, scale: { str: 0.5, agi: 0.5 } }),
-    wand: W({ name: 'Wand', hands: 1, cls: 'ranged', school: 'magic', dmg: 7, aps: 2.2, speed: 230, range: 200, cost: 2, scale: { wis: 1 } }),
-    staff: W({ name: 'Staff', hands: 2, cls: 'ranged', school: 'magic', dmg: 16, aps: 1.1, speed: 200, range: 220, cost: 5, aoe: 28, scale: { wis: 1 } }),
-    scepter: W({ name: 'Scepter', hands: 1, cls: 'ranged', school: 'divine', dmg: 8, aps: 1.9, speed: 220, range: 190, cost: 2, scale: { faith: 1 } }),
+    wand: W({ name: 'Wand', hands: 1, cls: 'ranged', school: 'magic', dmg: 7, aps: 2.2, speed: 230, range: 200, cost: 0.02, scale: { wis: 1 } }),
+    staff: W({ name: 'Staff', hands: 2, cls: 'ranged', school: 'magic', dmg: 16, aps: 1.1, speed: 200, range: 220, cost: 0.05, aoe: 28, scale: { wis: 1 } }),
+    scepter: W({ name: 'Scepter', hands: 1, cls: 'ranged', school: 'divine', dmg: 8, aps: 1.9, speed: 220, range: 190, cost: 0.02, scale: { faith: 1 } }),
   };
   OW.OFFHANDS = { shield: { name: 'Shield', armor: 16 }, tome: { name: 'Tome' }, relic: { name: 'Relic' } };
 
@@ -104,7 +104,6 @@
     { id: 'spectral', name: 'Spectral Blades', tag: 'w', k: 'spec', b: 0.10, d: (v) => `${p(v)} chance to loose 3 spectral blades on hit` },
     { id: 'echo', name: 'Arcane Echo', tag: 'w', k: 'echo', b: 0.15, d: (v) => `${p(v)} chance for spells and magic/divine shots to cast twice` },
     { id: 'shock', name: 'Shockwave', tag: 'w', k: 'shock', b: 0.10, d: (v) => `${p(v)} chance to unleash a shockwave (200% damage) around the target` },
-    { id: 'leech', name: 'Essence Leech', tag: 'w', k: 'leech', b: 3, d: (v) => `Hits restore ${v.toFixed(1)} mana and faith` },
     { id: 'bulwark', name: 'Bulwark', tag: 'a', k: 'dr', b: 0.10, d: (v) => `Take ${p(v)} less damage` },
     { id: 'thorns', name: 'Thornmail', tag: 'a', k: 'thorns', b: 0.25, d: (v) => `Reflect ${p(v)} of damage taken to the attacker` },
     { id: 'phantom', name: 'Phantom Step', tag: 'a', k: 'dodge', b: 0.08, d: (v) => `${p(v)} chance to evade an attack` },
