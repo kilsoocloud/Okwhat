@@ -15,8 +15,8 @@
   };
   const MINI = { 0: '#3a4a2e', 1: '#243a22', 2: '#38381e', 3: '#b0bccc', 4: '#585650', 5: '#4a5a3a', 6: '#2a5070', 7: '#142a48', 8: '#8a7050', 9: '#8a6a3a', 10: '#706a60', 11: '#9a958c', 12: '#8aaac8' };
 
-  OW.genWorld = function () {
-    const seed = Math.floor(Math.random() * 1e9), rng = OW.mulberry(seed);
+  const genWorldInner = function (seed) {
+    const rng = OW.mulberry(seed);
     const nE = new OW.Noise(seed), nT = new OW.Noise(seed + 7), nM = new OW.Noise(seed + 13), nD = new OW.Noise(seed + 21);
     const tiles = new Uint8Array(W * H), obj = new Uint8Array(W * H), biome = new Uint8Array(W * H);
     const cx = W / 2, cy = H / 2;
@@ -189,6 +189,12 @@
       move(e, dx, dy, r) { if (this.free(e.x + dx, e.y, r)) e.x += dx; if (this.free(e.x, e.y + dy, r)) e.y += dy; },
       slow(px, py) { const t = this.tile(px, py); return t === TL.SHALLOW ? 0.6 : t === TL.MUD ? 0.85 : t === TL.SNOW ? 0.9 : t === TL.ROAD ? 1.1 : 1; },
     };
+  };
+  // generate a world; a given seed always yields the same world (Math.random is seeded during generation)
+  OW.genWorld = (seedIn) => {
+    const seed = seedIn != null ? seedIn : Math.floor(Math.random() * 1e9), mr = Math.random;
+    Math.random = OW.mulberry((seed ^ 0x5bd1e995) >>> 0);
+    try { return genWorldInner(seed); } finally { Math.random = mr; }
   };
   OW.TL = TL;
 })();

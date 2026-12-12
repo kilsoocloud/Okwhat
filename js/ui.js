@@ -80,10 +80,28 @@
       if (p.pendingUp > 0) UI.showUpgrade(); else { UI.hideScreen(); OW.G.state = 'play'; }
     }));
   };
-  UI.showPause = () => { $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p>
+  UI.showPause = (msg) => {
+    const fmtD = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const rows = [];
+    for (let i = 0; i < OW.Saves.N; i++) {
+      const d = OW.Saves.read(i);
+      rows.push(`<div class="sv"><b>Slot ${i + 1}</b><span>${d ? `${OW.RACES[d.race].name} · Lv ${d.level} · ${OW.time(d.time)} survived<br><small>${fmtD(d.saved)}</small>` : '<i>Empty</i>'}</span>` +
+        `<button class="sbtn" data-a="save" data-i="${i}">${d ? 'Overwrite' : 'Save'}</button><button class="sbtn" data-a="load" data-i="${i}" ${d ? '' : 'disabled'}>Load</button><button class="sbtn" data-a="del" data-i="${i}" ${d ? '' : 'disabled'}>Delete</button></div>`);
+    }
+    $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p>
+    <div class="svs">${rows.join('')}</div><p class="dim" id="savemsg">${msg || ''}</p>
     <p class="vol"><label>Volume <b id="volv">${Math.round(OW.volume * 100)}%</b><br><input id="vol" type="range" min="0" max="100" step="5" value="${Math.round(OW.volume * 100)}"></label></p></div>`;
     const v = $('#vol'); v.oninput = () => { OW.setVolume(v.value / 100); $('#volv').textContent = v.value + '%'; };
     v.onchange = () => { OW.sfx('pickup'); v.blur(); };
+    document.querySelectorAll('.sbtn').forEach((b) => (b.onclick = () => {
+      const i = +b.dataset.i, a = b.dataset.a, d = OW.Saves.read(i);
+      if ((a === 'del' || (a === 'save' && d) || (a === 'load')) && b.dataset.sure !== '1') { // overwrite / delete / load need a second click
+        b.dataset.sure = '1'; const old = b.textContent; b.textContent = 'Sure?'; b.classList.add('warn'); setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = old; b.classList.remove('warn'); } }, 2500); return;
+      }
+      if (a === 'save') { const err = OW.Saves.write(i); UI.showPause(err || `Saved to slot ${i + 1}`); }
+      else if (a === 'del') { OW.Saves.remove(i); UI.showPause(`Slot ${i + 1} deleted`); }
+      else if (a === 'load') { if (!OW.Saves.load(i)) UI.showPause('Could not load that save'); else OW.sfx('pickup'); }
+    }));
   };
 
   // ---------- HUD ----------

@@ -7,11 +7,17 @@
   const inp = { w: 0, a: 0, s: 0, d: 0, shift: 0, space: false, attack: false, arcane: false, nova: false, race: false, mx: 0, my: 0, sx: 240, sy: 135, q: 0, rmb: 0 };
   OW.G = null;
 
-  OW.startGame = (race) => {
+  OW.startGame = (race, save) => {
     OW.audioInit();
-    const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], booms: [], fires: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
+    const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(save ? save.seed : undefined), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], booms: [], fires: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
     const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
-    UI.initMap(); UI.hideScreen(); $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
+    if (save) { // restore a saved run
+      const sp = save.player; Object.assign(p, sp, { cd: Object.assign(p.cd, sp.cd), S: null }); OW.recalc(p); p.invuln = 2; p.roll = 0; p.swing = null; p.pull = null;
+      Object.assign(G, save.g); G.world.props.forEach((pr, i) => { if (save.props[i]) pr.used = true; });
+    }
+    UI.initMap(); UI.hideScreen();
+    if (save && save.map) { const im = new Image(); im.onload = () => { UI.miniCtx.clearRect(0, 0, UI.mini.width, UI.mini.height); UI.miniCtx.drawImage(im, 0, 0); }; im.src = save.map; } $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
+    if (save) { UI.invDirty = true; OW.msg('Game loaded', '#aaffaa'); return; }
     UI.invDirty = true; OW.msg(`You are ${race === 'human' ? 'a' : 'an'} ${OW.RACES[race].name}. Survive.`, '#ddd'); OW.msg('Explore the ruins nearby — shrines and chests await. Tab = inventory', '#aaa');
   };
   OW.gameOver = () => { const G = OW.G; if (G.state === 'dead') return; G.state = 'dead'; OW.sfx('death'); $('#hud').className = 'hidden'; UI.showDeath(G); };
