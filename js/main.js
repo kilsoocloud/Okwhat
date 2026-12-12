@@ -9,7 +9,7 @@
 
   OW.startGame = (race) => {
     OW.audioInit();
-    const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], booms: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
+    const G = (OW.G = { state: 'play', time: 0, danger: 1, world: OW.genWorld(), player: null, enemies: [], pproj: [], eproj: [], hazards: [], drops: [], floaters: [], rings: [], parts: [], beams: [], booms: [], fires: [], later: [], boss: null, kills: 0, nextEvent: 300, eventIdx: 0, spawnT: 0, shake: 0, blind: 0, recalcT: 0, exploreT: 0, cam: { x: 0, y: 0 }, prompt: null });
     const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
     UI.initMap(); UI.hideScreen(); $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
     UI.invDirty = true; OW.msg(`You are an ${race === 'human' ? 'Human' : OW.RACES[race].name}. Survive.`, '#ddd'); OW.msg('Explore the ruins nearby — shrines and chests await. Tab = inventory', '#aaa');
@@ -82,7 +82,7 @@
     OW.updatePlayer(dt, inp);
     if (G.state !== 'play') return;
     if (p.pendingUp > 0) { G.state = 'upgrade'; inp.attack = false; UI.showUpgrade(); return; }
-    OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt);
+    OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt); OW.updateFires(dt);
     for (const a of [G.floaters, G.rings, G.beams, G.booms]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); }
     for (const f of G.floaters) f.y -= 18 * dt;
     for (let i = G.parts.length - 1; i >= 0; i--) { const q = G.parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; if (q.t <= 0) G.parts.splice(i, 1); }
@@ -121,6 +121,7 @@
     const vis = (x, y, m = 40) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m;
     for (const pr of w.props) if (vis(pr.x, pr.y)) drawProp(pr, Math.round(pr.x - cx), Math.round(pr.y - cy), p);
     OW.drawHazards(g, cx, cy);
+    for (const f of G.fires) { const fl = 0.5 + 0.3 * Math.sin(t * 14 + f.x); g.globalAlpha = Math.min(1, f.t) * fl; g.fillStyle = '#ff5a10'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r, 0, OW.TAU); g.fill(); g.fillStyle = '#ffc040'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r * 0.5, 0, OW.TAU); g.fill(); g.globalAlpha = 1; }
     for (const d of G.drops) {
       if (!vis(d.x, d.y)) continue; const r = OW.RARITIES[d.item.rar], x = Math.round(d.x - cx), y = Math.round(d.y - cy + Math.sin(t * 4 + d.x) * 1.5);
       if (d.item.rar >= 3) { g.fillStyle = r.color; g.globalAlpha = 0.25; g.fillRect(x - 1, y - 18, 2, 18); g.globalAlpha = 1; }
@@ -172,6 +173,7 @@
     if (p.hitFlash > 0) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 4, y - 8, 8, 8); } g.globalAlpha = 1;
     const w = p.eq.main && OW.WEAPONS[p.eq.main.kind];
     if (p.swing) { const sw = p.swing; g.strokeStyle = '#fff'; g.globalAlpha = sw.t / 0.16; g.lineWidth = 2; g.beginPath(); g.arc(x, y, sw.range * 0.85, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.lineWidth = 1; g.strokeStyle = '#9ac'; g.beginPath(); g.arc(x, y, sw.range * 0.65, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.globalAlpha = 1; }
+    if (p.S.frostAura || p.S.fireAura) { g.strokeStyle = p.S.fireAura ? 'rgba(255,120,40,.4)' : 'rgba(120,200,255,.4)'; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.arc(x, y, 70, 0, OW.TAU); g.stroke(); g.setLineDash([]); }
     g.fillStyle = '#fff'; g.globalAlpha = 0.5; g.fillRect(x + Math.cos(p.aim) * 16 - 1, y + Math.sin(p.aim) * 16 - 1, 2, 2); g.globalAlpha = 1;
   }
   function lighting(cx, cy) {

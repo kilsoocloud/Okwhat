@@ -70,6 +70,7 @@
     S.hpRegen = (gear.hpr || 0) + (fx.regen || 0) * S.maxHp + (bf.regen || 0) * S.maxHp;
     S.block = block; S.dodge = fx.dodge || 0; S.thorns = fx.thorns || 0; S.dbl = fx.dbl || 0; S.chain = fx.chain || 0;
     S.exec = fx.exec || 0; S.ls = fx.ls || 0; S.bane = fx.bane || 0; S.spec = fx.spec || 0; S.echo = fx.echo || 0; S.shock = fx.shock || 0;
+    S.poison = fx.poison || 0; S.bolt = fx.bolt || 0; S.scorch = fx.scorch || 0; S.freeze = fx.freeze || 0; S.rico = fx.rico || 0; S.meteor = fx.meteor || 0; S.grav = fx.grav || 0; S.weak = fx.weak || 0; S.nth = fx.nth || 0; S.rage = fx.rage || 0; S.killheal = fx.killheal || 0; S.retri = fx.retri || 0; S.laegis = fx.laegis || 0; S.frostAura = fx.frostAura || 0; S.fireAura = fx.fireAura || 0;
     S.bleed = fx.bleed || 0; S.burn = fx.burn || 0; S.chill = fx.chill || 0; S.wind = fx.wind || 0;
     S.magnet = 1 + (fx.magnet || 0); S.explode = fx.explode || 0; S.harvestV = fx.harvest || 0; S.luck = Av.luck;
     const old = p.S; p.S = S;
@@ -110,8 +111,11 @@
     d *= 1 + S.harvestV * p.harvest;
     if (e.elite || e.boss) d *= 1 + S.bane;
     if (e.hp < e.maxHp * 0.3) d *= 1 + S.exec;
+    if (S.rage && p.hp < S.maxHp * 0.5) d *= 1 + S.rage;
+    let forceCrit = false;
+    if (S.nth && o.src === 'weapon' && !o.noProc) { p.hitCount = (p.hitCount || 0) + 1; if (p.hitCount % 8 === 0) { d *= 4; forceCrit = true; } }
     let crit = false;
-    if (!o.noCrit && Math.random() < S.crit) { crit = true; d *= S.critMult; }
+    if (forceCrit || (!o.noCrit && Math.random() < S.crit)) { crit = true; d *= S.critMult; }
     OW.dealDamage(e, d, crit);
     if (o.src === 'weapon' && !o.noProc) {
       if (S.ls) p.hp = Math.min(S.maxHp, p.hp + d * S.ls);
@@ -120,6 +124,26 @@
       if (S.burn) e.dots.push({ t: 3, dps: (d * S.burn) / 3, col: '#ff8020' });
       if (S.chill) e.slow = { t: 2, v: Math.min(0.7, S.chill) };
       if (o.stun && !e.boss && Math.random() < o.stun) e.stun = 0.7;
+      if (S.poison && e.dots.filter((x) => x.poison).length < 8) e.dots.push({ t: 4, dps: (d * S.poison) / 4, col: '#60d040', poison: 1 });
+      if (S.weak) { e.weak = 4; e.weakV = Math.min(0.7, S.weak); }
+      if (S.bolt && Math.random() < S.bolt) OW.strike(e, d * 2.5);
+      if (S.scorch && Math.random() < S.scorch) G.fires.push({ x: e.x, y: e.y, r: 24, t: 3, dps: d * 1.2, acc: 0 });
+      if (S.freeze && Math.random() < S.freeze) {
+        OW.ring(e.x, e.y, 46, '#a0e0ff'); OW.burst(e.x, e.y, 10, '#c0f0ff');
+        for (const t of OW.nearEnemies(e.x, e.y, 46)) if (!t.dead) { if (t.boss) t.slow = { t: 1.5, v: 0.5 }; else t.stun = 1.5; }
+      }
+      if (S.rico && Math.random() < S.rico) {
+        const tg = OW.nearEnemies(e.x, e.y, 130).filter((t) => t !== e && !t.dead);
+        if (tg.length) { const t = OW.pick(tg); OW.pshot(e.x, e.y, Math.atan2(t.y - e.y, t.x - e.x), 260, base * 0.7, o.school || 'phys', '#ffe080', { life: 0.7, src: 'proc' }); }
+      }
+      if (S.meteor && Math.random() < S.meteor) {
+        const mx = e.x, my = e.y; OW.ring(mx, my, 46, '#ff8030');
+        OW.later(0.6, () => { OW.boom(mx, my, 46, '#ff8030'); OW.sfx('boom'); for (const t of OW.nearEnemies(mx, my, 46)) OW.hitEnemy(t, base * 3.5, { school: o.school || 'phys', noProc: true }); });
+      }
+      if (S.grav && Math.random() < S.grav) {
+        OW.ring(e.x, e.y, 90, '#a070ff');
+        for (const t of OW.nearEnemies(e.x, e.y, 90)) if (t !== e && !t.dead && !t.boss) { const a = Math.atan2(e.y - t.y, e.x - t.x); t.x += Math.cos(a) * 28; t.y += Math.sin(a) * 28; }
+      }
       if (S.chain && Math.random() < S.chain) {
         let n = 0, last = e;
         for (const t of OW.nearEnemies(e.x, e.y, 80)) { if (t === e || t.dead || n >= 3) continue; OW.dealDamage(t, d * 0.6, false); G.beams.push({ x1: last.x, y1: last.y, x2: t.x, y2: t.y, t: 0.15, col: '#a0e0ff' }); last = t; n++; }
@@ -130,6 +154,12 @@
       }
       if (S.spec && Math.random() < S.spec) for (let i = -1; i <= 1; i++) OW.pshot(e.x, e.y, p.aim + i * 0.5, 200, base * 0.5, 'phys', '#a0f0ff', { life: 0.6, src: 'proc' });
     }
+  };
+  OW.strike = (e, d) => {
+    const G = OW.G; G.beams.push({ x1: e.x + OW.rand(-10, 10), y1: e.y - 130, x2: e.x, y2: e.y, t: 0.2, col: '#d8f0ff' });
+    OW.ring(e.x, e.y, 22, '#a0d0ff'); OW.burst(e.x, e.y, 8, '#d8f0ff'); OW.sfx('crit');
+    if (!e.boss) e.stun = Math.max(e.stun || 0, 0.5);
+    OW.dealDamage(e, d, false);
   };
   OW.dealDamage = (e, d, crit) => {
     if (e.dead || (e.boss && e.hidden > 0)) return;
@@ -147,6 +177,9 @@
     p.hp -= d; p.hitFlash = 0.15; p.invuln = 0.12; OW.sfx('hurt'); G.shake = Math.max(G.shake, Math.min(4, 1 + d / S.maxHp * 10));
     OW.floater(p.x, p.y - 10, '-' + OW.fmt(d), '#ff5050');
     if (S.thorns && src && src.hp > 0 && !src.dead) OW.dealDamage(src, d * S.thorns, false);
+    const pb = Math.max(d * 2, OW.wepBase(p, p.eq.main || p.eq.off || { kind: 'fists', dmg: 3 }) * 1.5);
+    if (S.retri && Math.random() < S.retri) { OW.ring(p.x, p.y, 60, '#ffa060'); OW.burst(p.x, p.y, 10, '#ffa060'); for (const t of OW.nearEnemies(p.x, p.y, 60)) OW.dealDamage(t, pb * 2, false); }
+    if (S.laegis && Math.random() < S.laegis) { let n = 0; for (const t of OW.nearEnemies(p.x, p.y, 110)) { if (n >= 3) break; if (!t.dead) { OW.strike(t, pb * 1.5); n++; } } }
     if (p.hp <= 0) {
       if (S.wind && G.time >= p.windReady) { p.hp = S.maxHp * 0.35; p.windReady = G.time + 300; p.invuln = 1.5; OW.msg('Second Wind!', '#80ffd0'); OW.ring(p.x, p.y, 60, '#80ffd0'); }
       else OW.gameOver();
@@ -271,6 +304,16 @@
     if (p.haste > 0) { p.haste -= dt; if (p.haste <= 0) OW.recalc(p); }
     if (p.harvest > 0) { p.harvestT -= dt; if (p.harvestT <= 0) p.harvest = 0; }
     G.recalcT -= dt; if (G.recalcT <= 0) { G.recalcT = 0.5; OW.recalc(p); }
+    // passive auras
+    p.auraT = (p.auraT || 0) - dt;
+    if (p.auraT <= 0) {
+      p.auraT = 0.5;
+      if (S.frostAura || S.fireAura) for (const t of OW.nearEnemies(p.x, p.y, 70)) {
+        if (t.dead) continue;
+        if (S.frostAura) t.slow = { t: 0.8, v: Math.min(0.6, S.frostAura) };
+        if (S.fireAura) OW.dealDamage(t, OW.wepBase(p, p.eq.main || p.eq.off || { kind: 'fists', dmg: 3 }) * S.fireAura * 0.5, false);
+      }
+    }
     // regen
     p.hp = Math.min(S.maxHp, p.hp + (S.hpRegen + S.maxHp * 0.002) * dt);
     p.mana = Math.min(S.maxMana, p.mana + S.manaRegen * dt);

@@ -92,6 +92,7 @@
     const roll = OW.xpRoll(S.luck);
     const xp = e.xp * S.xpMult * roll;
     OW.addXp(xp); OW.sfx('kill');
+    if (S.killheal) p.hp = Math.min(S.maxHp, p.hp + S.maxHp * S.killheal);
     OW.floater(e.x, e.y - 14, '+' + OW.fmt(xp) + ' xp', roll > 1 ? '#ffd040' : '#70d8ff', roll > 1);
     if (roll > 1) { OW.floater(e.x, e.y - 24, `x${roll} XP!`, roll === 25 ? '#ff60ff' : '#ffd040', true); OW.burst(e.x, e.y, 14, '#ffd040'); }
     const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 3 : 1;
@@ -174,7 +175,7 @@
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
       if (e.dead) { list.splice(i, 1); continue; }
-      e.t += dt; e.flash = Math.max(0, e.flash - dt); e.atkT -= dt;
+      e.t += dt; e.flash = Math.max(0, e.flash - dt); e.atkT -= dt; if (e.weak > 0) e.weak -= dt;
       if (e.slow) { e.slow.t -= dt; if (e.slow.t <= 0) e.slow = null; }
       for (let j = e.dots.length - 1; j >= 0; j--) { const d = e.dots[j]; d.t -= dt; e.hp -= d.dps * dt; if (d.t <= 0) e.dots.splice(j, 1); }
       if (e.hp <= 0) { OW.killEnemy(e); continue; }
@@ -207,7 +208,15 @@
         const ox = e.x - o.x, oy = e.y - o.y, dd = Math.hypot(ox, oy), min = (e.r + o.r) * 0.9;
         if (dd > 0 && dd < min) { const f = ((min - dd) / min) * 30 * dt; const nx = e.x + (ox / dd) * f, ny = e.y + (oy / dd) * f; if (e.def.phase || e.def.fly || G.world.free(nx, ny, e.r * 0.6)) { e.x = nx; e.y = ny; } }
       }
-      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = e.elite ? 0.55 : 0.9; OW.damagePlayer(e.dmg, e); }
+      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = e.elite ? 0.55 : 0.9; OW.damagePlayer(e.dmg * (e.weak > 0 ? 1 - e.weakV : 1), e); }
+    }
+  };
+  OW.updateFires = (dt) => {
+    const G = OW.G, a = G.fires;
+    for (let i = a.length - 1; i >= 0; i--) {
+      const f = a[i]; f.t -= dt; f.acc += dt;
+      if (f.acc >= 0.25) { f.acc -= 0.25; for (const t of OW.nearEnemies(f.x, f.y, f.r)) if (!t.dead && OW.dist(f.x, f.y, t.x, t.y) < f.r + t.r) OW.dealDamage(t, f.dps * 0.25, false); }
+      if (f.t <= 0) a.splice(i, 1);
     }
   };
   // ----- ground items -----
