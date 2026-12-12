@@ -31,6 +31,7 @@
     let armor = 0, block = 0, msPen = 0;
     OW.eachEq(p, (it) => {
       for (const s of it.stats) gear[s.k] = (gear[s.k] || 0) + s.v;
+      gear.curse = (gear.curse || 0) + (it.curse || 0);
       armor += it.armor || 0; block = Math.max(block, it.block || 0);
       if (it.atype === 'plate') msPen += OW.ARMOR_TYPES.plate.msPen;
       for (const e of it.fx) { const d = OW.effectDef(e.id); fx[d.k] = (fx[d.k] || 0) + d.b * e.m; }
@@ -48,6 +49,7 @@
     const lvl = G ? G.danger : 1;
     const elfPct = p.race === 'elf' ? 15 + Av.end : 0;
     const S = { A: Av, fx, gear, bf };
+    S.curse = gear.curse || 0;
     S.maxHp = (60 + Av.tou * 8 + (gear.hp || 0)) * R.hpMul * (1 + (fx.hpPct || 0) + p.perm.hpPct);
     S.maxMana = 30 + Av.wis * 4 + (gear.mana || 0);
     S.manaRegen = (1.5 + Av.wis * 0.12) * (1 + elfPct / 100);

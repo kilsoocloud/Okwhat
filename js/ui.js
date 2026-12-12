@@ -167,7 +167,7 @@
       row('Mana', `${Math.floor(S.maxMana)} (+${S.manaRegen.toFixed(1)}/s)`), row('Faith', `${Math.floor(S.maxFaith)} (+${S.faithRegen.toFixed(1)}/s)`), row('Stamina', `${Math.floor(S.maxStam)} (+${S.stamRegen.toFixed(0)}/s)`),
       row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
       row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),
-      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('25x XP chance', Math.round(c25 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
+      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Curse', S.curse ? `<span style="color:#c0306a">+${Math.round(S.curse * 10) / 10}% enemies, health, damage</span>` : 'None'), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('25x XP chance', Math.round(c25 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
       Object.keys(p.up).length ? row('Spell upgrades', Object.entries(p.up).map(([k, v]) => OW.UPGRADES.find((u) => u.id === k).name + ' ×' + v).join(', ')) : '',
       p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
     ].join('');

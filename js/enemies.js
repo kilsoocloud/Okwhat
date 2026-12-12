@@ -26,10 +26,10 @@
 
   OW.spawnEnemy = (id, x, y, o = {}) => {
     const G = OW.G, d = OW.ENEMIES[id], m = G.time / 60;
-    const el = !!o.elite;
+    const el = !!o.elite, cm = 1 + (G.player.S.curse || 0) / 100;
     const e = {
       id, def: d, x, y, name: d.name, sprite: id, elite: el, boss: false,
-      maxHp: d.hp * OW.sc.hp(m) * (el ? 8 : 1), dmg: d.dmg * OW.sc.dmg(m) * (el ? 1.8 : 1), spd: d.spd * (el ? 1.4 : 1) * OW.rand(0.92, 1.08),
+      maxHp: d.hp * OW.sc.hp(m) * (el ? 8 : 1) * cm, dmg: d.dmg * OW.sc.dmg(m) * (el ? 1.8 : 1) * cm, spd: d.spd * (el ? 1.4 : 1) * OW.rand(0.92, 1.08),
       r: d.r * (el ? 1.6 : 1), xp: d.xp * OW.sc.xp(m) * (el ? 2 : 1), flash: 0, stun: 0, slow: null, dots: [], atkT: OW.rand(0, 0.5),
       shootT: OW.rand(0.5, d.shoot ? d.shoot.cd : 1), blinkT: OW.rand(2, 5), sumT: 5, t: Math.random() * 10, dead: false, scale: el ? 2 : 1,
     };
@@ -61,7 +61,7 @@
   OW.spawnPos = spawnPos;
   OW.updateSpawns = (dt) => {
     const G = OW.G, m = G.time / 60, p = G.player;
-    const cap = Math.min(260, 25 + 12 * m), rate = (1.2 + 0.5 * m) * (G.boss ? 0.4 : 1);
+    const cm = 1 + (p.S.curse || 0) / 100, cap = Math.min(260 * cm, (25 + 12 * m) * cm), rate = (1.2 + 0.5 * m) * (G.boss ? 0.4 : 1) * cm;
     G.spawnT += dt * rate;
     while (G.spawnT >= 1) {
       G.spawnT -= 1;

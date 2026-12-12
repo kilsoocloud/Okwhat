@@ -116,7 +116,7 @@
     const e = {
       id: d.id, def: { ai: 'boss', phase: 1 }, boss: true, bossIdx: idx, name: (loop ? 'Ascended ' : '') + d.name, sprite: d.sprite, bd: d,
       x: p.x + Math.cos(a) * 200, y: p.y + Math.sin(a) * 200, r: d.r, scale: 1, elite: false,
-      maxHp: 900 * OW.sc.hp(m) * (1 + loop * 0.5), dmg: d.dmg * OW.sc.dmg(m) * (1 + loop * 0.3), spd: d.spd * 1.45,
+      maxHp: 900 * OW.sc.hp(m) * (1 + loop * 0.5) * (1 + (G.player.S.curse || 0) / 100), dmg: d.dmg * OW.sc.dmg(m) * (1 + loop * 0.3) * (1 + (G.player.S.curse || 0) / 100), spd: d.spd * 1.45,
       xp: 300 * OW.sc.xp(m), flash: 0, stun: 0, slow: null, dots: [], atkT: 1, t: 0, dead: false, fight: 0, cdT: 1.5, lock: 0, shield: 0, enraged: false, berserk: false, abil, hidden: 0, dash: null,
     };
     e.hp = e.maxHp; G.enemies.push(e); G.boss = e; G.hazards.length = 0;

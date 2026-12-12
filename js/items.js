@@ -91,6 +91,8 @@
     }
     it.kind = it.kind || slot;
     it.fx = pickEffects(r.fx, tag === 'w' ? 'w' : tag === 'a' ? 'a' : 'j');
+    // curse: Mythic Epic and above carry a curse that scales with tier
+    if (rar >= 6) it.curse = Math.round(OW.rand(0.85, 1.15) * [0, 0, 0, 0, 0, 0, 12, 22][rar] * 10) / 10;
     // name
     if (rar >= 5) it.name = OW.pick(UNIQ) + ' ' + nameBase;
     else {
@@ -127,6 +129,7 @@
     it.stats = merge(a.stats, b.stats);
     it.fx = a.fx.concat(b.fx).map((e) => ({ id: e.id, m: e.m }));
     it.armor = Math.round(((a.armor || 0) + (b.armor || 0)) * 1.2);
+    it.curse = Math.round(((a.curse || 0) + (b.curse || 0)) * 1.2 * 10) / 10;
     if (a.wep) it.dmg = (a.dmg + b.dmg) * 1.2;
     it.block = Math.min(0.5, ((a.block || 0) + (b.block || 0)) * 1.2);
     it.name = 'Absolute ' + a.name.split(' ').slice(0, 1) + '-' + b.name.split(' ').slice(0, 1) + ' ' + (OW.WEAPONS[a.kind] ? OW.WEAPONS[a.kind].name : a.kind === 'artifact' ? 'Artifact' : a.name.split(' ').slice(1).join(' '));
@@ -195,6 +198,7 @@
     if (it.block) h += `<div>Block <b>${Math.round(it.block * 100)}%</b> (halves damage)</div>`;
     for (const s of it.stats) h += `<div class="tst">${OW.statLine(s)}</div>`;
     for (const e of it.fx) { const d = OW.effectDef(e.id); h += `<div class="tfx">★ ${d.name}: ${d.d(d.b * e.m)}</div>`; }
+    if (it.curse) h += `<div class="tfx" style="color:#c0306a">☠ Curse +${it.curse}%: more enemies, enemy health and damage</div>`;
     if (it.abs) h += `<div class="ts">Forged from two Mythic Legendary items</div>`;
     return h;
   };
