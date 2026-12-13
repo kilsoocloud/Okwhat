@@ -26,8 +26,9 @@
   const KEYS = { w: 'w', a: 'a', s: 's', d: 'd', arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
   addEventListener('keydown', (e) => {
     const G = OW.G, k = e.key.toLowerCase();
-    if (k === 'tab') { e.preventDefault(); if (!G || e.repeat) return; if (G.state === 'play') { G.state = 'inv'; UI.openInv(); } else if (G.state === 'inv') { G.state = 'play'; UI.closeInv(); } return; }
+    if (k === 'tab') { e.preventDefault(); if (!G || e.repeat) return; if (G.state === 'play') { G.state = 'inv'; UI.openInv('inv'); } else if (G.state === 'inv') { G.state = 'play'; UI.closeInv(); } return; }
     if (!G) return;
+    if (k === 'p') { e.preventDefault(); if (e.repeat) return; if (G.state === 'play') { G.state = 'inv'; UI.openInv('attr'); } else if (G.state === 'inv') { if (UI.invTab === 'attr') { G.state = 'play'; UI.closeInv(); } else { UI.invTab = 'attr'; UI.renderInv(); } } return; }
     if (k === 'escape') { if (G.state === 'play') { G.state = 'paused'; UI.showPause(); } else if (G.state === 'paused') { G.state = 'play'; UI.hideScreen(); } else if (G.state === 'inv') { G.state = 'play'; UI.closeInv(); } else if (G.state === 'map') { G.state = 'play'; $('#mapwrap').className = 'hidden'; } return; }
     if (k === 'm' && !e.repeat) { if (G.state === 'play') { G.state = 'map'; $('#mapwrap').className = ''; UI.drawMini(true); } else if (G.state === 'map') { G.state = 'play'; $('#mapwrap').className = 'hidden'; } return; }
     if (G.state !== 'play') return;
@@ -190,10 +191,12 @@
     for (const f of G.fires) { const fl = 0.5 + 0.3 * Math.sin(t * 14 + f.x); g.globalAlpha = Math.min(1, f.t) * fl; g.fillStyle = '#ff5a10'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r, 0, OW.TAU); g.fill(); g.fillStyle = '#ffc040'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r * 0.5, 0, OW.TAU); g.fill(); g.globalAlpha = 1; }
     for (const d of G.drops) {
       if (!vis(d.x, d.y)) continue; const r = OW.RARITIES[d.item.rar], x = Math.round(d.x - cx), y = Math.round(d.y - cy + Math.sin(t * 4 + d.x) * 1.5);
-      if (d.item.rar >= 3) { g.fillStyle = r.color; g.globalAlpha = 0.25; g.fillRect(x - 1, y - 18, 2, 18); g.globalAlpha = 1; }
+      const col = r.anim ? `hsl(${(t * 200) % 360},100%,70%)` : r.color;
+      if (d.item.rar >= 3) { g.fillStyle = col; g.globalAlpha = 0.18 + 0.1 * Math.sin(t * 3 + d.x); g.fillRect(x - 1.5, y - 22, 3, 22); g.globalAlpha = 1; }
+      if (d.item.rar >= 4) { const pr = 7 + 2 * Math.sin(t * 4 + d.x); g.globalAlpha = 0.22; g.fillStyle = col; g.beginPath(); g.arc(x, y, pr, 0, OW.TAU); g.fill(); g.globalAlpha = 1; if (G.parts.length < 380 && Math.random() < 0.04 * (d.item.rar - 3)) G.parts.push({ x: d.x + OW.rand(-5, 5), y: d.y - OW.rand(0, 8), vx: 0, vy: -OW.rand(8, 18), t: 0.8, col }); }
       shadow(x, Math.round(d.y - cy) + 4, 4.5, 1.7, 0.38);
-      g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); g.fillStyle = r.anim ? `hsl(${(t * 200) % 360},100%,70%)` : r.color; g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 2, y - 2, 2, 2);
-      if (d.t > d.life - 8 && Math.floor(t * 4) % 2) { g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); }
+      const im = OW.iconImg(d.item), blink = d.t > d.life - 8 && Math.floor(t * 4) % 2;
+      if (!blink) { if (im.complete && im.naturalWidth) { g.drawImage(im, x - 5, y - 8, 10, 10); } else { g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 7, 7); g.fillStyle = col; g.fillRect(x - 2, y - 2, 5, 5); } }
     }
     // entities, y-sorted
     const ents = [];

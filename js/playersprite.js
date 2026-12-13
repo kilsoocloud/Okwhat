@@ -204,6 +204,8 @@
     if (x1 >= x0) { const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(30 / w, 30 / h), kk = k >= 2 ? 2 : k >= 1 ? 1 : k; og.drawImage(c, x0, y0, w, h, Math.round(16 - w * kk / 2), Math.round(16 - h * kk / 2), Math.round(w * kk), Math.round(h * kk)); }
     return (iconCache[key] = out.toDataURL());
   };
+  const imgCache = {};
+  OW.iconImg = (it) => { const url = OW.icon(it); let im = imgCache[url]; if (!im) { im = new Image(); im.src = url; imgCache[url] = im; } return im; };
   function jewel(R, it, sl) {
     const s = (it.id || 0) % 3, r = rcOf(it), cx = 18;
     if (sl === 'ring') { R(cx - 6, 14, 12, 12, GOLD); R(cx - 4, 16, 8, 8, '#0000'); const g = R; R(cx - 4, 16, 8, 8, 'rgba(0,0,0,0)'); // band (hollow centre below)

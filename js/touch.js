@@ -16,7 +16,7 @@
     <button class="tb" id="b-f" style="right:11.6em;bottom:1em;width:3.4em;height:3.4em">Use</button>
     <button class="tb" id="b-run" style="left:1em;bottom:12em;width:3.4em;height:3.4em">Run</button>`;
   const top = document.createElement('div'); top.id = 'tbtn';
-  top.innerHTML = `<button data-k="Escape">II</button><button data-k="Tab">Bag</button><button data-k="m">Map</button>`;
+  top.innerHTML = `<button data-k="Escape">II</button><button data-k="Tab">Bag</button><button data-k="p">Stats</button><button data-k="m">Map</button>`;
   const scr = document.getElementById('screen');
   stage.insertBefore(root, document.getElementById('inv')); stage.insertBefore(top, scr);
   const rot = document.createElement('div'); rot.id = 'rot'; rot.textContent = 'Rotate your device to landscape'; document.body.appendChild(rot);

@@ -40,7 +40,7 @@
         <li><kbd>W A S D</kbd> Move</li><li><kbd>Shift</kbd> Sprint (stamina)</li><li><kbd>Space</kbd> Dodge roll (stamina, brief invulnerability)</li>
         <li><kbd>Mouse</kbd> Aim · <kbd>Left click</kbd> Attack (hold)</li><li><kbd>Q</kbd> / <kbd>Right click</kbd> Weapon ability 1</li>
         <li><kbd>E</kbd> Weapon ability 2 (depends on your weapon: melee / bow / magic / holy)</li><li><kbd>C</kbd> Off-hand ability (shield, tome, relic, wand, scepter or 1H weapon)</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact: chests, shrines, altars</li>
-        <li><kbd>Tab</kbd> Inventory, equipment &amp; attributes (pauses)</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
+        <li><kbd>Tab</kbd> Inventory &amp; equipment (pauses)</li><li><kbd>P</kbd> Attributes &amp; stats</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
       <div><h3>How it works</h3><ul class="tips">
         <li>Enemies grow stronger the <b>longer you survive</b> — not with your level.</li>
         <li><span style="color:#ffd820">Yellow-outlined elites</span> arrive every 5 minutes; <span style="color:#30e0ff">cyan-outlined bosses</span> every 10. Both drop much more XP and loot.</li>
@@ -114,7 +114,7 @@
     set('b-hp', p.hp / S.maxHp); set('b-mp', p.mana / S.maxMana); set('b-fa', p.faith / S.maxFaith); set('b-st', p.stam / S.maxStam); set('b-xp', p.xp / p.xpNext);
     txt('t-hp', `Health  ${Math.ceil(p.hp)} / ${Math.ceil(S.maxHp)}`); txt('t-mp', `Mana  ${Math.floor(p.mana)} / ${Math.floor(S.maxMana)}`); txt('t-fa', `Faith  ${Math.floor(p.faith)} / ${Math.floor(S.maxFaith)}`);
     txt('t-st', `Stamina  ${Math.floor(p.stam)} / ${Math.floor(S.maxStam)}`); txt('t-xp', `XP  ${OW.fmt(p.xp)} / ${OW.fmt(p.xpNext)}`);
-    txt('lvl', `Lv ${p.level} ${OW.RACES[p.race].name}`); txt('pts', p.points ? `+${p.points} pts [TAB]` : '');
+    txt('lvl', `Lv ${p.level} ${OW.RACES[p.race].name}`); txt('pts', p.points ? `+${p.points} pts [P]` : '');
     txt('time', OW.time(G.time));
     const nx = G.nextEvent - G.time, k = G.eventIdx + 1;
     txt('next', `Danger ${G.danger} · ${k % 2 === 0 ? 'Boss' : 'Elites'} in ${OW.time(nx)}`);
@@ -174,7 +174,7 @@
   const tip = () => $('#tip');
   function slotHtml(it, attrs, label) {
     const col = it ? OW.RARITIES[it.rar].color : '#3a3150';
-    return `<div class="slot ${it && OW.RARITIES[it.rar].anim ? 'abs' : ''}" ${attrs} style="border-color:${col};box-shadow:${it && it.rar >= 4 ? '0 0 6px ' + col : 'none'}">${it ? `<img src="${OW.icon(it)}">` : `<span class="lab">${label || ''}</span>`}</div>`;
+    return `<div class="slot ${it && OW.RARITIES[it.rar].anim ? 'abs' : ''}" ${it ? `data-rar="${it.rar}"` : ''} ${attrs} style="border-color:${col};--rc:${col}">${it ? `<img src="${OW.icon(it)}">` : `<span class="lab">${label || ''}</span>`}</div>`;
   }
   UI.renderInv = () => {
     const G = OW.G, p = G.player, S = p.S;
@@ -197,15 +197,19 @@
     const inv = p.inv.map((it, i) => slotHtml(it, `data-inv="${i}"`)).join('');
     const used = p.inv.filter(Boolean).length, ad = p.autoDiscard < 0 ? 'Off' : 'up to ' + OW.RARITIES[p.autoDiscard].name;
     const fs = (i) => slotHtml(UI.forge[i], `data-forge="${i}"`, 'Mythic Leg.');
-    $('#inv').innerHTML = `<div class="panel">
-      <div class="col"><h3>Equipment</h3><div class="eqgrid">${eq}</div><p class="dim">Click equipped item to unequip.<br>Two-handed weapons use both hands.</p></div>
-      <div class="col"><h3>Attributes <em>${p.points} point${p.points === 1 ? '' : 's'}</em></h3>${attrs}<h3>Stats</h3>${stats}</div>
+    const tab = UI.invTab || 'inv';
+    const tabs = `<div class="tabs"><button class="tabb ${tab === 'inv' ? 'on' : ''}" data-tab="inv">Inventory <kbd>Tab</kbd></button><button class="tabb ${tab === 'attr' ? 'on' : ''}" data-tab="attr">Attributes${p.points ? ` <em class="pnt">${p.points}</em>` : ''} <kbd>P</kbd></button></div>`;
+    const portrait = `<img class="portrait" src="${OW.playerBody(p, 's', 0).toDataURL()}">`;
+    const invPanel = `<div class="panel two">
+      <div class="col"><h3>Equipment</h3><div class="eqwrap"><div class="eqgrid">${eq}</div>${portrait}</div><p class="dim">Click equipped item to unequip.<br>Two-handed weapons use both hands.</p></div>
       <div class="col"><h3>Inventory ${used}/${OW.INV_SIZE} <button class="sm" id="sort">Sort</button> <button class="sm" id="adis">Auto-discard: ${ad}</button> <button class="sm tonly" id="fmode">${UI.forgeMode ? 'Forge: ON' : 'Forge: off'}</button></h3><div class="grid">${inv}</div>
         <h3>Absolute Forge</h3><div class="forge">${fs(0)}<span>+</span>${fs(1)}<button class="sm" id="forge">Forge</button></div>
         <p class="dim">Shift+click two Mythic Legendary items (same slot) to forge an Absolute item. Click: equip · Right-click: discard.</p></div></div>`;
+    const attrPanel = `<div class="panel two"><div class="col"><h3>Attributes <em>${p.points} point${p.points === 1 ? '' : 's'}</em></h3>${attrs}</div><div class="col"><h3>Stats</h3>${stats}</div></div>`;
+    $('#inv').innerHTML = `<div class="invwrap">${tabs}${tab === 'inv' ? invPanel : attrPanel}</div>`;
     UI.invDirty = false;
   };
-  UI.openInv = () => { UI.forge = [null, null]; UI.renderInv(); $('#inv').className = ''; };
+  UI.openInv = (tab) => { UI.forge = [null, null]; UI.invTab = tab || 'inv'; UI.renderInv(); $('#inv').className = ''; };
   UI.closeInv = () => { $('#inv').className = 'hidden'; tip().className = 'hidden'; };
   UI.bindInv = () => {
     const inv = $('#inv'), G = () => OW.G;
@@ -221,6 +225,7 @@
     const refresh = () => { UI.renderInv(); tip().className = 'hidden'; };
     inv.addEventListener('click', (e) => {
       const p = G().player, t = e.target;
+      const tb = t.closest('[data-tab]'); if (tb) { UI.invTab = tb.dataset.tab; refresh(); return; }
       if (t.dataset.add) { const n = t.dataset.n === 'all' ? p.points : Math.min(+t.dataset.n, p.points); if (n > 0) { p.points -= n; p.alloc[t.dataset.add] += n; OW.recalc(p); refresh(); } return; }
       if (t.id === 'sort') { const items = p.inv.filter(Boolean).sort((a, b) => b.rar - a.rar || a.slot.localeCompare(b.slot) || b.ilvl - a.ilvl); p.inv = items.concat(new Array(OW.INV_SIZE - items.length).fill(null)); return refresh(); }
       if (t.id === 'fmode') { UI.forgeMode = !UI.forgeMode; return refresh(); }
