@@ -38,6 +38,7 @@
     else if (k === 'q') inp.q = 1;
     else if (k === 'e' && !e.repeat) inp.nova = true;
     else if (k === 'r' && !e.repeat) inp.race = true;
+    else if (k === 'c' && !e.repeat) inp.off = true;
     else if (k === 'f' && !e.repeat) interact();
   });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (KEYS[k]) inp[KEYS[k]] = 0; else if (k === 'shift') inp.shift = 0; else if (k === 'q') inp.q = 0; });

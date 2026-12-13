@@ -10,7 +10,7 @@
       race, x: 0, y: 0, vx: 0, vy: 0, aim: 0, face: 1, level: 1, xp: 0, points: 0,
       alloc: {}, perm: { attrs: {}, hpPct: 0, xpPct: 0, dmgPct: 0 }, buffs: [],
       eq: { helm: null, shoulder: null, chest: null, pants: null, boots: null, amulet: null, main: null, off: null, artifact: null, rings: [null, null, null, null] },
-      inv: new Array(OW.INV_SIZE).fill(null), cd: { atk: 0, arc: 0, nova: 0, whirl: 0, heavy: 0, multi: 0, pierce: 0, frost: 0, smite: 0 }, rab: { t: 0, cd: 0 }, hb: null,
+      inv: new Array(OW.INV_SIZE).fill(null), cd: { atk: 0, arc: 0, nova: 0, whirl: 0, heavy: 0, multi: 0, pierce: 0, frost: 0, smite: 0, obash: 0, oflurry: 0, oward: 0, oaegis: 0, ochain: 0, obless: 0 }, rab: { t: 0, cd: 0 }, hb: null,
       invuln: 0, roll: 0, rollDx: 0, rollDy: 0, stamDelay: 0, hitFlash: 0, swing: null, harvest: 0, harvestT: 0, haste: 0, windReady: 0,
       kills: 0, bossKills: 0, autoDiscard: -1, S: null, up: {}, pendingUp: 0,
     };
@@ -262,7 +262,7 @@
   };
   OW.hasSchool = (p, sc) => OW.abilityGroup(p) === sc;
   const wieldW = (p) => p.eq.main || (p.eq.off && p.eq.off.wep ? p.eq.off : null) || FISTS;
-  const hitAll = (p, r, dmg, school, o = {}) => { for (const e of OW.nearEnemies(p.x, p.y, r + 14)) { if (e.dead) continue; if (OW.dist(p.x, p.y, e.x, e.y) > r + e.r) continue; if (o.arc && OW.dist(p.x, p.y, e.x, e.y) > 12 && Math.abs(OW.angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.aim)) > o.arc / 2) continue; OW.hitEnemy(e, dmg, { school, src: o.src || 'weapon' }); if (o.stun) e.stun = Math.max(e.stun || 0, o.stun); if (o.slow) e.slow = { t: o.slow[0], v: o.slow[1] }; } };
+  const hitAll = (p, r, dmg, school, o = {}) => { for (const e of OW.nearEnemies(p.x, p.y, r + 14)) { if (e.dead) continue; if (OW.dist(p.x, p.y, e.x, e.y) > r + e.r) continue; if (o.arc && OW.dist(p.x, p.y, e.x, e.y) > 12 && Math.abs(OW.angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.aim)) > o.arc / 2) continue; OW.hitEnemy(e, dmg, { school, src: o.src || 'weapon' }); if (o.stun) e.stun = Math.max(e.stun || 0, o.stun); if (o.slow) e.slow = { t: o.slow[0], v: o.slow[1] }; if (o.kb && !e.boss) { const ka = Math.atan2(e.y - p.y, e.x - p.x); OW.G.world.move(e, Math.cos(ka) * o.kb, Math.sin(ka) * o.kb, e.r * 0.7); } } };
   OW.ABIL = {
     melee: {
       q: { name: 'Whirlwind', res: 'stam', cost: () => 28, cd: 2.5, key: 'whirl', run: (p) => {
@@ -304,8 +304,36 @@
       e: { name: 'Holy Nova', res: 'faith', cost: (p) => Math.round(p.S.maxFaith * 0.25 * (1 - 0.2 * (p.up.nov_cost || 0))), key: 'nova', self: () => OW.castNova() },
     },
   };
+  // ----- off-hand abilities (C): decided by the item in your off hand -----
+  const FLURRY = { name: 'Flurry', res: 'stam', cost: () => 30, cd: 4, key: 'oflurry', run: (p) => {
+    const w = p.eq.off, d = OW.WEAPONS[w.kind], r = d.range * 1.1 + 4, G = OW.G;
+    for (let i = 0; i < 5; i++) setTimeout(() => { if (G.state !== 'play' || G.player !== p) return; OW.sfx('swing'); p.swing = { t: 0.1, ang: p.aim + (i % 2 ? 0.3 : -0.3), arc: Math.max(1.6, d.arc), range: r, kind: w.kind }; hitAll(p, r, OW.wepBase(p, w) * 0.9, 'phys', { arc: Math.max(1.6, d.arc) }); }, i * 110);
+  } };
+  OW.OFFABIL = {
+    shield: { name: 'Shield Bash', res: 'stam', cost: () => 30, cd: 6, key: 'obash', run: (p) => {
+      const dmg = 8 + p.S.A.tou * 1.2 + p.S.armor * 0.3; p.swing = { t: 0.2, ang: p.aim, arc: 1.8, range: 46, kind: 'shield' }; OW.sfx('boom'); OW.G.shake = Math.max(OW.G.shake, 3); p.invuln = Math.max(p.invuln, 0.5);
+      hitAll(p, 46, dmg, 'phys', { arc: 1.8, stun: 1.0, kb: 30 });
+    } },
+    tome: { name: 'Arcane Ward', res: 'mana', cost: (p) => Math.round(p.S.maxMana * 0.2), cd: 14, key: 'oward', run: (p) => {
+      p.buffs = p.buffs.filter((b) => b.id !== 'arcward'); p.buffs.push({ id: 'arcward', name: 'Arcane Ward', t: 8, col: '#80a0ff', buff: { dr: 0.35, arcana: 0.25 } }); OW.recalc(p); OW.ring(p.x, p.y, 40, '#80a0ff'); OW.sfx('nova');
+    } },
+    relic: { name: 'Divine Aegis', res: 'faith', cost: (p) => Math.round(p.S.maxFaith * 0.25), cd: 20, key: 'oaegis', run: (p) => {
+      p.invuln = Math.max(p.invuln, 1.5); p.hp = Math.min(p.S.maxHp, p.hp + p.S.maxHp * 0.15); OW.ring(p.x, p.y, 36, '#fff0a0'); OW.boom(p.x, p.y, 36, '#fff0a0'); OW.sfx('nova'); OW.msg('Divine Aegis', '#fff0a0');
+    } },
+    wand: { name: 'Chain Lightning', res: 'mana', cost: (p) => Math.round(p.S.maxMana * 0.12), cd: 4, key: 'ochain', run: (p) => {
+      const G = OW.G, dmg = 12 * (1 + 0.06 * p.S.A.wis) * (1 + p.S.magicPct); let last = { x: p.x, y: p.y }, hit = new Set(); OW.sfx('arcane');
+      for (let i = 0; i < 6; i++) { let best = null, bd = 150; for (const t of OW.nearEnemies(last.x, last.y, 150)) { if (t.dead || hit.has(t)) continue; const dd = OW.dist(last.x, last.y, t.x, t.y); if (dd < bd) { bd = dd; best = t; } }
+        if (!best) break; hit.add(best); G.beams.push({ x1: last.x, y1: last.y, x2: best.x, y2: best.y, t: 0.2, col: '#a0e0ff' }); OW.hitEnemy(best, dmg, { school: 'magic', src: 'spell' }); last = best; }
+    } },
+    scepter: { name: 'Blessing', res: 'faith', cost: (p) => Math.round(p.S.maxFaith * 0.2), cd: 15, key: 'obless', run: (p) => {
+      p.buffs = p.buffs.filter((b) => b.id !== 'blessing'); p.buffs.push({ id: 'blessing', name: 'Blessing', t: 8, col: '#fff0a0', buff: { dr: 0.25, regen: 0.03, dmg: 0.2 } }); OW.recalc(p); OW.ring(p.x, p.y, 40, '#fff0a0'); OW.sfx('nova');
+    } },
+    dagger: FLURRY, shortsword: FLURRY, axe: FLURRY, mace: FLURRY,
+  };
+  OW.offAbility = (p) => (p.eq.off ? OW.OFFABIL[p.eq.off.kind] || null : null);
   OW.castSlot = (slot) => {
-    const p = OW.G.player, d = OW.ABIL[OW.abilityGroup(p)][slot]; if (!d) return;
+    const p = OW.G.player, d = slot === 'c' ? OW.offAbility(p) : OW.ABIL[OW.abilityGroup(p)][slot];
+    if (!d) { if (slot === 'c') OW.hint('Equip an off-hand item (shield, tome, relic, wand, scepter or one-handed weapon)'); return; }
     if (d.self) return d.self();
     if (p.cd[d.key] > 0) return;
     const c = d.cost(p), pool = d.res;
@@ -415,6 +443,7 @@
     if (inp.attack) OW.tryAttack();
     if (inp.arcane) OW.castSlot('q');
     if (inp.nova) { OW.castSlot('e'); inp.nova = false; }
+    if (inp.off) { OW.castSlot('c'); inp.off = false; }
     if (inp.race) { OW.activateRace(); inp.race = false; }
   };
   // ----- equipment -----

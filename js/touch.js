@@ -11,6 +11,7 @@
     <button class="tb" id="b-roll" style="right:1em;bottom:1em;width:4.6em;height:4.6em">Roll</button>
     <button class="tb" id="b-q" style="right:6.4em;bottom:1em;width:4.4em;height:4.4em">Q</button>
     <button class="tb" id="b-e" style="right:1.2em;bottom:6.6em;width:4.4em;height:4.4em">E</button>
+    <button class="tb" id="b-c" style="right:12.4em;bottom:5.2em;width:3.6em;height:3.6em">C</button>
     <button class="tb" id="b-r" style="right:7em;bottom:6em;width:3.2em;height:3.2em">R</button>
     <button class="tb" id="b-f" style="right:11.6em;bottom:1em;width:3.4em;height:3.4em">Use</button>
     <button class="tb" id="b-run" style="left:1em;bottom:12em;width:3.4em;height:3.4em">Run</button>`;
@@ -46,19 +47,21 @@
   press($('#b-roll'), () => (inp.space = true));
   press($('#b-q'), () => (inp.q = 1), () => (inp.q = 0));
   press($('#b-e'), () => (inp.nova = true));
+  press($('#b-c'), () => (inp.off = true));
   press($('#b-r'), () => (inp.race = true));
   press($('#b-f'), () => OW.G && OW.G.state === 'play' && OW.interact());
   press($('#b-run'), () => (inp.shift = 1), () => (inp.shift = 0));
   top.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); }));
 
   // keep visibility / labels in sync with the game
-  let lastQ = '', lastE = '';
+  let lastQ = '', lastE = '', lastC = '';
   setInterval(() => {
     const G = OW.G, play = !!G && G.state === 'play';
     top.classList.toggle('low', !!G && (G.state === 'inv' || G.state === 'map'));
     root.style.display = play ? 'block' : 'none'; top.style.display = G && !document.querySelector('#screen > *') ? 'flex' : 'none';
     if (!play) { inp.jl = 0; inp.attack = false; inp.aimOn = false; inp.q = 0; inp.shift = 0; return; }
     const a = OW.ABIL[OW.abilityGroup(G.player)]; if (a.q.name !== lastQ) { lastQ = a.q.name; $('#b-q').innerHTML = `<small>Q</small><span class="lb">${lastQ}</span>`; } if (a.e.name !== lastE) { lastE = a.e.name; $('#b-e').innerHTML = `<small>E</small><span class="lb">${lastE}</span>`; }
+    const oa = OW.offAbility(G.player), on2 = oa ? oa.name : ''; if (on2 !== lastC) { lastC = on2; $('#b-c').innerHTML = `<small>C</small><span class="lb">${on2 || 'Off-hand'}</span>`; } $('#b-c').style.opacity = oa ? 1 : 0.4;
     const R = OW.RACES[G.player.race]; $('#b-r').style.display = R.ability ? 'block' : 'none';
   }, 120);
   addEventListener('contextmenu', (e) => e.preventDefault());
