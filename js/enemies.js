@@ -117,7 +117,9 @@
       const s = a[i];
       if (s.homing) { const want = Math.atan2(p.y - s.y, p.x - s.x), cur = Math.atan2(s.vy, s.vx), sp = Math.hypot(s.vx, s.vy), n = cur + OW.clamp(OW.angDiff(want, cur), -s.homing * dt, s.homing * dt); s.vx = Math.cos(n) * sp; s.vy = Math.sin(n) * sp; }
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      s.age = (s.age || 0) + dt;
       let dead = s.life <= 0;
+      if (!dead && s.age > 0.1 && !G.world.free(s.x, s.y, 1)) { dead = true; OW.burst(s.x, s.y, 3, s.col); } // walls, trees and rocks stop enemy shots
       if (!dead && OW.dist(s.x, s.y, p.x, p.y) < s.r + 5) { OW.damagePlayer(s.dmg, null); dead = true; if (s.explode) OW.ring(s.x, s.y, 14, s.col); }
       if (dead) { if (s.onEnd) s.onEnd(s); a.splice(i, 1); }
     }

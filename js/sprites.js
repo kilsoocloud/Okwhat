@@ -40,10 +40,10 @@
     const key = id + (v || '');
     if (cache[key]) return cache[key];
     let hd = cache['_' + id];
-    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(m)) : OW.epx(m); cache['_' + id] = hd; }
+    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(OW.epx(m))) : OW.epx(OW.epx(m)); cache['_' + id] = hd; }
     let out = hd;
-    if (v === 'e') out = OW.glowSprite(OW.epx(hd), '#ffd820', 2);
-    else if (v === 'b') out = OW.glowSprite(hd, '#30e0ff', 2);
+    if (v === 'e') out = OW.glowSprite(OW.epx(hd), '#ffd820', 4);
+    else if (v === 'b') out = OW.glowSprite(hd, '#30e0ff', 4);
     else if (v === 'h') {
       out = document.createElement('canvas'); out.width = hd.width; out.height = hd.height;
       const x = out.getContext('2d'); x.drawImage(hd, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(0, 0, out.width, out.height);

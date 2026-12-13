@@ -36,11 +36,11 @@
       tiles[idx(x, y)] = tl;
       if (tl !== TL.SHALLOW && tl !== TL.DEEP && tl !== TL.ICE && dc > 6) {
         const r = rng();
-        if (b === 1 && r < 0.22) obj[idx(x, y)] = OB.TREE;
-        else if (b === 2) obj[idx(x, y)] = r < 0.07 ? OB.DEAD : r < 0.13 ? OB.SHROOM : 0;
-        else if (b === 3) obj[idx(x, y)] = r < 0.05 ? OB.BOULDER : r < 0.12 ? OB.BUSH : 0;
-        else if (b === 4) obj[idx(x, y)] = r < 0.12 ? OB.PINE : r < 0.15 ? OB.BOULDER : 0;
-        else if (b === 0) obj[idx(x, y)] = r < 0.05 ? OB.BOULDER : r < 0.1 ? OB.BUSH : 0;
+        if (b === 1 && r < 0.12) obj[idx(x, y)] = OB.TREE;
+        else if (b === 2) obj[idx(x, y)] = r < 0.04 ? OB.DEAD : r < 0.09 ? OB.SHROOM : 0;
+        else if (b === 3) obj[idx(x, y)] = r < 0.022 ? OB.BOULDER : r < 0.09 ? OB.BUSH : 0;
+        else if (b === 4) obj[idx(x, y)] = r < 0.07 ? OB.PINE : r < 0.085 ? OB.BOULDER : 0;
+        else if (b === 0) obj[idx(x, y)] = r < 0.022 ? OB.BOULDER : r < 0.08 ? OB.BUSH : 0;
       }
     }
     const props = [];
@@ -117,13 +117,31 @@
     // ---- minimap image ----
     const mini = document.createElement('canvas'); mini.width = W; mini.height = H;
     { const mg = mini.getContext('2d'); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { mg.fillStyle = MINI[tiles[idx(x, y)]]; mg.fillRect(x, y, 1, 1); } }
-    // ---- chunked 2x renderer (lazy + cached), with baked shadows ----
-    const CS = 16, CW = CS * T, NCX = Math.ceil(W / CS), NCY = Math.ceil(H / CS), cache = new Map();
+    // ---- decorations (non-blocking, purely visual; generated after everything else with their own RNG so seeds stay stable) ----
+    const decor = [], dr = OW.mulberry((seed ^ 0xdec0de) >>> 0), rr = (a, b) => a + dr() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
+    const dput = (t, x, y, v) => decor.push({ t, x, y, v: v === undefined ? ri(0, 2) : v, ph: dr() * 6.28 });
+    const dland = (px, py) => { const tx = Math.floor(px / T), ty = Math.floor(py / T); return land(tx, ty); };
+    for (let n = 0, g = 0; n < 10 && g < 600; g++) { // graveyards
+      const x = ri(8, W - 9), y = ri(8, H - 9); if (!land(x, y) || Math.hypot(x - cx, y - cy) < 14) continue; n++;
+      const gx = x * T + 8, gy = y * T + 8, cnt = ri(6, 11);
+      for (let i = 0; i < cnt; i++) { const px = gx + ((i % 4) - 1.5) * 20 + rr(-3, 3), py = gy + Math.floor(i / 4) * 22 + rr(-3, 3); if (dland(px, py)) dput('grave', px, py, ri(0, 3)); }
+      dput('lantern', gx - 28, gy - 14); if (dland(gx + 30, gy + 6)) dput('corpse', gx + 30, gy + 6); dput('bones', gx + 4, gy + 44 > 0 ? gy + 40 : gy);
+    }
+    for (let n = 0, g = 0; n < 90 && g < 900; g++) { const x = ri(4, W - 5), y = ri(4, H - 5); if (!land(x, y) || Math.hypot(x - cx, y - cy) < 6) continue; n++; dput('corpse', x * T + rr(2, 14), y * T + rr(2, 14), ri(0, 3)); }
+    for (let n = 0, g = 0; n < 110 && g < 900; g++) { const x = ri(4, W - 5), y = ri(4, H - 5); if (!land(x, y)) continue; n++; dput('bones', x * T + rr(2, 14), y * T + rr(2, 14), ri(0, 2)); }
+    for (let n = 0, g = 0; n < 14 && g < 600; g++) { const x = ri(6, W - 7), y = ri(6, H - 7); if (!land(x, y) || Math.hypot(x - cx, y - cy) < 8) continue; n++; dput('camp', x * T + 8, y * T + 8, ri(0, 1)); if (dland(x * T + 26, y * T + 10)) dput('corpse', x * T + 26, y * T + 10, 0); }
+    let roadN = 0; for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) { const t = tiles[idx(x, y)]; // roads: lanterns and signposts
+      if (t === TL.ROAD && dr() < 0.045) { const side = dr() < 0.5 ? -1 : 1, px = x * T + 8 + side * 9, py = y * T + 8; if (dland(px, py)) { dput(dr() < 0.12 ? 'sign' : 'lantern', px, py); roadN++; } }
+      else if (t === TL.RUIN && dr() < 0.022) dput(['torch', 'banner', 'lantern', 'bones', 'web'][ri(0, 4)], x * T + 8, y * T + 8);
+      else if (t === TL.FOREST && dr() < 0.004) dput('web', x * T + 8, y * T + 8);
+      else if ((t === TL.GRASS || t === TL.MUD) && dr() < 0.0025) dput('skullpile', x * T + 8, y * T + 8); }
+    // ---- chunked 4x renderer (lazy + cached), with baked shadows ----
+    const RS = 4, CS = 8, CW = CS * T, NCX = Math.ceil(W / CS), NCY = Math.ceil(H / CS), cache = new Map();
     const hr = (x, y, k) => { let h = Math.imul(x + 1013, 374761393) ^ Math.imul(y + 7919, 668265263) ^ Math.imul(k + 17, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     const tl = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : tiles[y * W + x]);
     const renderChunk = (ccx, ccy) => {
-      const c = document.createElement('canvas'); c.width = c.height = CW * 2;
-      const g = c.getContext('2d'); g.scale(2, 2); g.translate(-ccx * CW, -ccy * CW); g.imageSmoothingEnabled = false;
+      const c = document.createElement('canvas'); c.width = c.height = CW * RS;
+      const g = c.getContext('2d'); g.scale(RS, RS); g.translate(-ccx * CW, -ccy * CW); g.imageSmoothingEnabled = false;
       const xa = Math.max(0, ccx * CS - 2), xb = Math.min(W - 1, ccx * CS + CS + 1), ya = Math.max(0, ccy * CS - 2), yb = Math.min(H - 1, ccy * CS + CS + 1);
       for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
         const t = tiles[y * W + x], col = COL[t], px = x * T, py = y * T;
@@ -168,7 +186,7 @@
     const getChunk = (cx, cy) => {
       const k = cy * 1000 + cx; let c = cache.get(k);
       if (c) { cache.delete(k); cache.set(k, c); return c; }
-      c = renderChunk(cx, cy); cache.set(k, c); if (cache.size > 56) cache.delete(cache.keys().next().value); return c;
+      c = renderChunk(cx, cy); cache.set(k, c); if (cache.size > 64) cache.delete(cache.keys().next().value); return c;
     };
     const draw = (g, camx, camy, vw, vh) => {
       const c0 = Math.floor(camx / CW), c1 = Math.floor((camx + vw) / CW), r0 = Math.floor(camy / CW), r1 = Math.floor((camy + vh) / CW);
@@ -176,7 +194,7 @@
       for (let r = r0 - 1; r <= r1 + 1; r++) for (let c = c0 - 1; c <= c1 + 1; c++) { if (c < 0 || r < 0 || c >= NCX || r >= NCY) continue; if (!cache.has(r * 1000 + c)) { getChunk(c, r); return; } }
     };
     return {
-      seed, tiles, obj, biome, props, draw, mini, W, H, T, spawn: { x: cx * T, y: cy * T + 40 },
+      seed, tiles, obj, biome, props, decor, draw, mini, W, H, T, spawn: { x: cx * T, y: cy * T + 40 },
       blocked(tx, ty) { if (tx < 0 || ty < 0 || tx >= W || ty >= H) return true; const i = ty * W + tx, t = tiles[i]; return t === TL.DEEP || t === TL.WALL || BLOCK_OBJ.has(obj[i]); },
       tile(px, py) { const tx = Math.floor(px / T), ty = Math.floor(py / T); return tx < 0 || ty < 0 || tx >= W || ty >= H ? TL.WALL : tiles[ty * W + tx]; },
       biomeAt(px, py) { const tx = OW.clamp(Math.floor(px / T), 0, W - 1), ty = OW.clamp(Math.floor(py / T), 0, H - 1); return OW.BIOMES[biome[ty * W + tx]]; },

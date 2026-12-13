@@ -253,7 +253,7 @@
     if (cost > 0) { if (p.stam < cost) { OW.hint('Out of stamina'); p.cd.atk = 0.15; return; } p.stam -= cost; p.stamDelay = Math.max(p.stamDelay, 0.35); }
     if (w) { const d = OW.WEAPONS[w.kind]; aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, w, 1, p.aim); }
     if (off && (!main || main.hands === 1)) { const d = OW.WEAPONS[off.kind]; if (!w) aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, off, w ? 0.5 : 1, p.aim + (w ? 0.08 : 0)); }
-    p.cd.atk = 1 / aps;
+    p.cd.atk = 1 / aps; p.faceT = 0.7;
   };
   // The wielded (main hand) weapon decides which Q / E abilities you have.
   OW.abilityGroup = (p) => {
@@ -338,7 +338,7 @@
     if (p.cd[d.key] > 0) return;
     const c = d.cost(p), pool = d.res;
     if (p[pool] < c) { OW.hint('Not enough ' + (pool === 'stam' ? 'stamina' : pool)); return; }
-    p[pool] -= c; if (pool === 'stam') p.stamDelay = Math.max(p.stamDelay, 0.5);
+    p.faceT = 0.7; p[pool] -= c; if (pool === 'stam') p.stamDelay = Math.max(p.stamDelay, 0.5);
     p.cd[d.key] = d.cd; d.run(p);
   };
   OW.UPGRADES = [
@@ -437,7 +437,8 @@
       w.move(p, mx * sp * dt, my * sp * dt, 5);
     }
     p.stamDelay -= dt; if (p.stamDelay <= 0) p.stam = Math.min(S.maxStam, p.stam + S.stamRegen * dt);
-    if (ml) p.moving = true; else p.moving = false;
+    if (ml) { p.moving = true; p.mvx = mx; p.mvy = my; } else p.moving = false;
+    p.faceT = Math.max(0, (p.faceT || 0) - dt);
     p.aimD = Math.hypot(inp.mx - p.x, inp.my - p.y); p.aim = Math.atan2(inp.my - p.y, inp.mx - p.x); p.face = Math.cos(p.aim) >= 0 ? 1 : -1;
     if (p.swing) { p.swing.t -= dt; if (p.swing.t <= 0) p.swing = null; }
     if (inp.attack) OW.tryAttack();
