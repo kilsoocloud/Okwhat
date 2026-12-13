@@ -68,3 +68,20 @@ h2{margin:.2em 0 .8em;font-size:1.1em;color:var(--dim);font-weight:normal}h3{mar
 .svs{margin-top:1em;display:flex;flex-direction:column;gap:.5em;text-align:left}.sv{display:flex;align-items:center;gap:.6em;background:#1c1830;border:1px solid var(--edge);border-radius:8px;padding:.4em .7em}
 .sv span{flex:1;font-size:.9em}.sv small{opacity:.6}.sbtn{background:#2a2140;color:var(--gold);border:1px solid var(--gold);border-radius:6px;padding:.2em .7em;font:inherit;cursor:pointer;min-width:5.4em}
 .sbtn:hover:not(:disabled){background:var(--gold);color:#000}.sbtn:disabled{opacity:.3;cursor:default}.sbtn.warn{background:#7a2030;color:#fff;border-color:#ff6070}
+
+/* ---- touch controls (only present when touch.js enables them) ---- */
+.tonly{display:none}body.touch .tonly{display:inline-block}
+#touch{position:absolute;inset:0;display:none;touch-action:none}
+#touch .tz{position:absolute;top:18%;bottom:0;touch-action:none}#zl{left:0;width:42%}#zr{right:0;width:58%}
+.stick{display:none;position:absolute;width:6.8em;height:6.8em;margin:-3.4em 0 0 -3.4em;border-radius:50%;background:rgba(200,200,210,.12);border:2px solid rgba(220,220,230,.35);pointer-events:none}
+.stick i{position:absolute;left:50%;top:50%;width:3em;height:3em;border-radius:50%;background:rgba(230,230,240,.4);border:2px solid rgba(255,255,255,.5);transform:translate(-50%,-50%)}
+.tb{position:absolute;border-radius:50%;background:rgba(70,70,80,.55);border:2px solid rgba(220,220,230,.55);color:#fff;font:inherit;font-size:.8em;line-height:1;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;-webkit-tap-highlight-color:transparent;text-shadow:1px 1px #000}
+.tb small{font-size:.8em;color:#ffd060}.tb.d{background:rgba(201,162,74,.7)}
+#tbtn{position:absolute;right:1em;top:12.6em;display:none;gap:.4em}
+#tbtn button{background:rgba(60,60,70,.8);color:#fff;border:2px solid rgba(220,220,230,.5);border-radius:.8em;font:inherit;font-size:.85em;padding:.3em .8em;touch-action:manipulation}
+body.touch #hint,body.touch #prompt{font-size:.9em}
+#rot{display:none;position:fixed;inset:0;z-index:99;background:#000d;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:1.6em;padding:2em}
+@media (orientation:portrait){body.touch #rot{display:flex}}
+body.touch #abil{bottom:.5%}body.touch .ab{font-size:.7em}
+.tb .lb{font-size:.72em;text-align:center;line-height:1.05}
+#tbtn.low{top:auto;bottom:.5em;right:50%;transform:translateX(50%);z-index:5}

@@ -5,7 +5,7 @@
   const cv = $('#game'), g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   const light = document.createElement('canvas'); light.width = VW; light.height = VH; const lg = light.getContext('2d');
   const inp = { w: 0, a: 0, s: 0, d: 0, shift: 0, space: false, attack: false, arcane: false, nova: false, race: false, mx: 0, my: 0, sx: 240, sy: 135, q: 0, rmb: 0 };
-  OW.G = null;
+  OW.G = null; OW.inp = inp;
 
   OW.startGame = (race, save) => {
     OW.audioInit();
@@ -59,6 +59,7 @@
     return best;
   }
   const PROMPT = { chest: 'Open Chest', shrine: 'Pray at Shrine', altar: 'Touch the Altar', secret: 'Investigate', spring: 'Drink from Spring' };
+  OW.interact = interact;
   function interact() {
     const G = OW.G, p = G.player, pr = nearProp(); if (!pr) return;
     pr.used = true; const L = G.danger, S = p.S; OW.sfx(pr.t === 'chest' ? 'chest' : 'shrine');
@@ -85,6 +86,10 @@
     inp.arcane = !!(inp.q || inp.rmb);
     G.cam.x = OW.clamp(Math.round(p.x - VW / 2), 0, G.world.W * 16 - VW); G.cam.y = OW.clamp(Math.round(p.y - VH / 2), 0, G.world.H * 16 - VH);
     inp.mx = inp.sx + G.cam.x; inp.my = inp.sy + G.cam.y;
+    if (inp.touch) { // touch: aim stick sets direction; otherwise face where you walk
+      if (!inp.aimOn && inp.jl) inp.ta = Math.atan2(inp.jy, inp.jx);
+      inp.mx = p.x + Math.cos(inp.ta || 0) * 130; inp.my = p.y + Math.sin(inp.ta || 0) * 130;
+    }
     OW.updatePlayer(dt, inp);
     if (G.state !== 'play') return;
     if (p.pendingUp > 0) { G.state = 'upgrade'; inp.attack = false; UI.showUpgrade(); return; }

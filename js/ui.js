@@ -89,8 +89,9 @@
         `<button class="sbtn" data-a="save" data-i="${i}">${d ? 'Overwrite' : 'Save'}</button><button class="sbtn" data-a="load" data-i="${i}" ${d ? '' : 'disabled'}>Load</button><button class="sbtn" data-a="del" data-i="${i}" ${d ? '' : 'disabled'}>Delete</button></div>`);
     }
     $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p>
-    <div class="svs">${rows.join('')}</div><p class="dim" id="savemsg">${msg || ''}</p>
+    <button class="btn" id="resume">Resume</button><div class="svs">${rows.join('')}</div><p class="dim" id="savemsg">${msg || ''}</p>
     <p class="vol"><label>Volume <b id="volv">${Math.round(OW.volume * 100)}%</b><br><input id="vol" type="range" min="0" max="100" step="5" value="${Math.round(OW.volume * 100)}"></label></p></div>`;
+    $('#resume').onclick = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     const v = $('#vol'); v.oninput = () => { OW.setVolume(v.value / 100); $('#volv').textContent = v.value + '%'; };
     v.onchange = () => { OW.sfx('pickup'); v.blur(); };
     document.querySelectorAll('.sbtn').forEach((b) => (b.onclick = () => {
@@ -199,7 +200,7 @@
     $('#inv').innerHTML = `<div class="panel">
       <div class="col"><h3>Equipment</h3><div class="eqgrid">${eq}</div><p class="dim">Click equipped item to unequip.<br>Two-handed weapons use both hands.</p></div>
       <div class="col"><h3>Attributes <em>${p.points} point${p.points === 1 ? '' : 's'}</em></h3>${attrs}<h3>Stats</h3>${stats}</div>
-      <div class="col"><h3>Inventory ${used}/${OW.INV_SIZE} <button class="sm" id="sort">Sort</button> <button class="sm" id="adis">Auto-discard: ${ad}</button></h3><div class="grid">${inv}</div>
+      <div class="col"><h3>Inventory ${used}/${OW.INV_SIZE} <button class="sm" id="sort">Sort</button> <button class="sm" id="adis">Auto-discard: ${ad}</button> <button class="sm tonly" id="fmode">${UI.forgeMode ? 'Forge: ON' : 'Forge: off'}</button></h3><div class="grid">${inv}</div>
         <h3>Absolute Forge</h3><div class="forge">${fs(0)}<span>+</span>${fs(1)}<button class="sm" id="forge">Forge</button></div>
         <p class="dim">Shift+click two Mythic Legendary items (same slot) to forge an Absolute item. Click: equip · Right-click: discard.</p></div></div>`;
     UI.invDirty = false;
@@ -222,6 +223,7 @@
       const p = G().player, t = e.target;
       if (t.dataset.add) { const n = t.dataset.n === 'all' ? p.points : Math.min(+t.dataset.n, p.points); if (n > 0) { p.points -= n; p.alloc[t.dataset.add] += n; OW.recalc(p); refresh(); } return; }
       if (t.id === 'sort') { const items = p.inv.filter(Boolean).sort((a, b) => b.rar - a.rar || a.slot.localeCompare(b.slot) || b.ilvl - a.ilvl); p.inv = items.concat(new Array(OW.INV_SIZE - items.length).fill(null)); return refresh(); }
+      if (t.id === 'fmode') { UI.forgeMode = !UI.forgeMode; return refresh(); }
       if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= OW.R_ML ? -1 : p.autoDiscard + 1; return refresh(); }
       if (t.id === 'forge') {
         const [a, b] = UI.forge, r = OW.forge(a, b); if (r.err) { OW.hint(r.err); return; }
@@ -231,9 +233,14 @@
       if (el.dataset.forge != null) { UI.forge[+el.dataset.forge] = null; return refresh(); }
       if (el.dataset.eq) { if (itemOf(el)) { OW.unequip(p, el.dataset.eq === 'ring' ? 'rings' : el.dataset.eq, +el.dataset.i); refresh(); } return; }
       const i = +el.dataset.inv, it = p.inv[i]; if (!it) return;
-      if (e.shiftKey) { if (it.rar === OW.R_ML && !UI.forge.includes(it)) { const s = UI.forge[0] ? 1 : 0; UI.forge[s] = it; refresh(); } else OW.hint('Only Mythic Legendary items can be forged'); return; }
+      if (e.shiftKey || UI.forgeMode) { if (it.rar === OW.R_ML && !UI.forge.includes(it)) { const s = UI.forge[0] ? 1 : 0; UI.forge[s] = it; refresh(); } else OW.hint('Only Mythic Legendary items can be forged'); return; }
       OW.equip(p, i); refresh();
     });
+    // touch: long-press an inventory item to discard it
+    let lp = null, lpDone = false;
+    inv.addEventListener('touchstart', (e) => { const el = e.target.closest('[data-inv]'); lpDone = false; clearTimeout(lp); if (!el) return; lp = setTimeout(() => { lpDone = true; const p = G().player, i = +el.dataset.inv, it = p.inv[i]; if (!it) return; p.inv[i] = null; UI.forge = UI.forge.map((f) => (f === it ? null : f)); UI.renderInv(); tip().className = 'hidden'; }, 600); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach((n) => inv.addEventListener(n, () => clearTimeout(lp), { passive: true }));
+    inv.addEventListener('click', (e) => { if (lpDone) { e.stopImmediatePropagation(); e.preventDefault(); lpDone = false; } }, true);
     inv.addEventListener('contextmenu', (e) => {
       e.preventDefault(); const el = e.target.closest('[data-inv]'); if (!el) return;
       const p = G().player, i = +el.dataset.inv, it = p.inv[i]; if (!it) return;

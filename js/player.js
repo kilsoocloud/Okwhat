@@ -394,6 +394,7 @@
     p.faith = Math.min(S.maxFaith, p.faith + S.faithRegen * dt);
     // movement
     let mx = (inp.d ? 1 : 0) - (inp.a ? 1 : 0), my = (inp.s ? 1 : 0) - (inp.w ? 1 : 0);
+    if (inp.jl) { mx = inp.jx; my = inp.jy; } // touch joystick
     const ml = Math.hypot(mx, my); if (ml) { mx /= ml; my /= ml; }
     if (inp.space && p.roll <= 0 && p.stam >= 25 && (ml || true)) {
       p.stam -= 25; p.roll = 0.3; p.invuln = Math.max(p.invuln, 0.3); p.stamDelay = 0.6;
