@@ -225,8 +225,8 @@
     let dmg = OW.wepBase(p, w) * mult;
     if (d.cls === 'melee') {
       const arcW = Math.min(OW.TAU, d.arc * (1 + 0.07 * (w.rar || 0)));
-      if (mult >= 1) OW.sfx('swing');
-      if (mult >= 1) p.swing = { t: 0.16, ang, arc: arcW, range: d.range, kind: w.kind };
+      if (mult >= 1 || !p.swing) OW.sfx('swing');
+      if (mult >= 1 || !p.swing) p.swing = { t: 0.16, ang, arc: arcW, range: d.range, kind: w.kind };
       for (const e of OW.nearEnemies(p.x, p.y, d.range + 14)) {
         if (e.dead) continue;
         const dd = OW.dist(p.x, p.y, e.x, e.y);
