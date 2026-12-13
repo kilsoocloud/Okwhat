@@ -8,7 +8,7 @@
     str: { name: 'Strength', color: '#e0603a', desc: 'Damage with melee weapons (and anything that scales with Strength).' },
     agi: { name: 'Agility', color: '#6ad06a', desc: 'Attack speed with melee weapons, bows and crossbows.' },
     tou: { name: 'Toughness', color: '#b0a080', desc: 'Armor and max health.' },
-    luck: { name: 'Luck', color: '#f0d040', desc: 'Chance for 5x experience from a kill (0.5% per point, 0.25% per point after 50%). Once the chance hits 100%, a small chance for 25x. Also boosts Epic+ drop rates.' },
+    luck: { name: 'Luck', color: '#f0d040', desc: 'Chance for 5x experience from a kill (0.25% per point, 0.125% per point after 25%). Also boosts Epic+ drop rates.' },
     wis: { name: 'Wisdom', color: '#5aa0ff', desc: 'Magic damage and mana regeneration. Magic uses mana.' },
     end: { name: 'Endurance', color: '#e8a050', desc: 'Run speed and stamina regeneration.' },
     faith: { name: 'Faith', color: '#f0e8b0', desc: 'Divine damage and faith regeneration. Divine spells use faith.' },

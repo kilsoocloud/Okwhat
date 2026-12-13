@@ -183,14 +183,14 @@
       const base = S.A[k], a = OW.ATTR[k];
       return `<div class="arow" data-attr="${k}"><span style="color:${a.color}">${a.name}</span><b>${Math.round(base * 10) / 10}</b><span class="pb">${[['1', '+'], ['10', '+10'], ['100', '+100'], ['all', '+All']].map(([n, l]) => `<button class="plus" data-add="${k}" data-n="${n}" ${p.points ? '' : 'disabled'}>${l}</button>`).join('')}</span></div>`;
     }).join('');
-    const luck = S.A.luck, c5 = Math.min(1, luck <= 100 ? luck * 0.005 : 0.5 + (luck - 100) * 0.0025), c25 = luck > 300 ? Math.min(0.5, (luck - 300) * 0.001) : 0;
+    const luck = S.A.luck, c5 = OW.xpChance5(luck);
     const w = p.eq.main || { kind: 'fists', dmg: 3 }; const row = (a, b) => `<div class="srow"><span>${a}</span><b>${b}</b></div>`;
     const stats = [
       row('Health', `${Math.ceil(p.hp)}/${Math.ceil(S.maxHp)}  (+${(S.hpRegen + S.maxHp * 0.002).toFixed(1)}/s)`), row('Armor', `${Math.round(S.armor)} (${Math.round(S.dr * 100)}% reduction)`),
       row('Mana', `${Math.floor(S.maxMana)} (+${S.manaRegen.toFixed(1)}/s)`), row('Faith', `${Math.floor(S.maxFaith)} (+${S.faithRegen.toFixed(1)}/s)`), row('Stamina', `${Math.floor(S.maxStam)} (+${S.stamRegen.toFixed(0)}/s)`),
       row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
       row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),
-      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Curse', S.curse ? `<span style="color:#c0306a">+${Math.round(S.curse * 10) / 10}% enemies, health, damage</span>` : 'None'), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('25x XP chance', Math.round(c25 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
+      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Curse', S.curse ? `<span style="color:#c0306a">+${Math.round(S.curse * 10) / 10}% enemies, health, damage</span>` : 'None'), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
       Object.keys(p.up).length ? row('Spell upgrades', Object.entries(p.up).map(([k, v]) => OW.UPGRADES.find((u) => u.id === k).name + ' ×' + v).join(', ')) : '',
       p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
     ].join('');

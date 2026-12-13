@@ -79,11 +79,10 @@
     if (old) { p.hp = Math.min(p.hp, S.maxHp); } return S;
   };
   // ----- luck / xp -----
+  // chance of 5x XP from a kill: 0.25% per Luck point up to 25%, then 0.125% per point
+  OW.xpChance5 = (luck) => Math.min(1, luck <= 100 ? luck * 0.0025 : 0.25 + (luck - 100) * 0.00125);
   OW.xpRoll = (luck) => {
-    const c5 = Math.min(1, luck <= 100 ? luck * 0.005 : 0.5 + (luck - 100) * 0.0025);
-    const c25 = luck > 300 ? Math.min(0.5, (luck - 300) * 0.001) : 0;
-    if (Math.random() < c25) return 25;
-    return Math.random() < c5 ? 5 : 1;
+    return Math.random() < OW.xpChance5(luck) ? 5 : 1;
   };
   OW.addXp = (n) => {
     const p = OW.G.player; p.xp += n;
