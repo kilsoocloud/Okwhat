@@ -90,8 +90,10 @@
     }
     $('#screen').className = ''; $('#screen').innerHTML = `<div class="card"><h1>Paused</h1><p class="dim">Esc to resume · Tab inventory · M map</p>
     <button class="btn" id="resume">Resume</button><div class="svs">${rows.join('')}</div><p class="dim" id="savemsg">${msg || ''}</p>
-    <p class="vol"><label>Volume <b id="volv">${Math.round(OW.volume * 100)}%</b><br><input id="vol" type="range" min="0" max="100" step="5" value="${Math.round(OW.volume * 100)}"></label></p></div>`;
+    <p class="vol"><label>Volume <b id="volv">${Math.round(OW.volume * 100)}%</b><br><input id="vol" type="range" min="0" max="100" step="5" value="${Math.round(OW.volume * 100)}"></label></p>
+    <p class="vol"><label>Graphics <select id="gfx"><option value="auto">Auto (adapts to your frame rate)</option><option value="4">High (4x)</option><option value="3">Medium (3x)</option><option value="2">Low (2x, fastest)</option></select></label></p></div>`;
     $('#resume').onclick = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    const gs = $('#gfx'); if (gs) { gs.value = OW.gfx.mode; gs.onchange = () => OW.setGfx(gs.value); }
     const v = $('#vol'); v.oninput = () => { OW.setVolume(v.value / 100); $('#volv').textContent = v.value + '%'; };
     v.onchange = () => { OW.sfx('pickup'); v.blur(); };
     document.querySelectorAll('.sbtn').forEach((b) => (b.onclick = () => {

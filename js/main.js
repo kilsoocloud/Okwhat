@@ -116,6 +116,16 @@
 
   // ---------- render ----------
   const R2 = (v) => Math.round(v * 4) / 4;
+  // ---- graphics quality: render scale (pixels per world unit). 'auto' drops resolution when frames get slow and recovers when they're fast ----
+  const gfx = OW.gfx = { mode: 'auto', max: 4, scale: 4, ema: 16, lowT: 0, highT: 0 };
+  try { const sv = localStorage.getItem('hollowfall_gfx'); if (sv) gfx.mode = sv; } catch (e) {}
+  OW.setGfx = (mode) => { gfx.mode = mode; try { localStorage.setItem('hollowfall_gfx', mode); } catch (e) {} if (mode !== 'auto') gfx.scale = gfx.max = +mode; else { gfx.max = 4; } gfx.lowT = gfx.highT = 0; };
+  if (gfx.mode !== 'auto') gfx.scale = gfx.max = +gfx.mode;
+  function adaptGfx(ms) {
+    if (gfx.mode !== 'auto' || ms > 250) return; gfx.ema += (ms - gfx.ema) * 0.08;
+    if (gfx.ema > 24 && gfx.scale > 2) { gfx.lowT += ms; if (gfx.lowT > 1500) { gfx.scale--; gfx.lowT = 0; gfx.ema = 16; } } else gfx.lowT = 0;
+    if (gfx.ema < 13 && gfx.scale < gfx.max) { gfx.highT += ms; if (gfx.highT > 15000) { gfx.scale++; gfx.highT = 0; gfx.ema = 16; } } else gfx.highT = 0;
+  }
   // soft two-layer drop shadow (light from upper-left). Not used for enemy projectiles.
   function shadow(x, y, rx, ry, a) {
     g.fillStyle = `rgba(0,0,0,${a * 0.5})`; g.beginPath(); g.ellipse(x + rx * 0.2, y, rx * 1.2, ry * 1.3, 0, 0, OW.TAU); g.fill();
@@ -181,7 +191,8 @@
     const G = OW.G, p = G.player, w = G.world, t = performance.now() / 1000;
     const sh = G.shake > 0.2 ? [OW.rand(-G.shake, G.shake), OW.rand(-G.shake, G.shake)] : [0, 0];
     const cx = Math.round((G.cam.x + sh[0]) * 4) / 4, cy = Math.round((G.cam.y + sh[1]) * 4) / 4;
-    g.setTransform(4, 0, 0, 4, 0, 0); g.imageSmoothingEnabled = false;
+    if (cv.width !== VW * gfx.scale) { cv.width = VW * gfx.scale; cv.height = VH * gfx.scale; }
+    g.setTransform(gfx.scale, 0, 0, gfx.scale, 0, 0); g.imageSmoothingEnabled = false;
     g.fillStyle = '#05040a'; g.fillRect(0, 0, VW, VH);
     w.draw(g, cx, cy, VW, VH);
     const vis = (x, y, m = 40) => x > cx - m && x < cx + VW + m && y > cy - m && y < cy + VH + m;
@@ -325,7 +336,7 @@
   // ---------- loop ----------
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    adaptGfx(now - last); const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const G = OW.G;
     if (G && (G.state === 'play' || G.state === 'inv' || G.state === 'paused' || G.state === 'map' || G.state === 'dead' || G.state === 'upgrade')) {
       if (G.state === 'play') update(dt);
