@@ -72,25 +72,30 @@
       }
     }
     // roads + bridges
+    // roads: smooth curved paths (cubic bezier with sideways bow) stamped as ~2-tile-wide brushes; ruins linked to their nearest neighbours
     const road = (x0, y0, x1, y1) => {
-      let x = x0, y = y0, n = 0;
-      while ((x !== x1 || y !== y1) && n++ < 900) {
-        const dx = x1 - x, dy = y1 - y;
-        if (Math.random() < 0.1) { if (Math.random() < 0.5) x += OW.ri(-1, 1); else y += OW.ri(-1, 1); }
-        else if (Math.abs(dx) > Math.abs(dy) ? Math.random() < 0.8 : Math.random() < 0.2) x += Math.sign(dx); else y += Math.sign(dy);
-        x = OW.clamp(x, 1, W - 2); y = OW.clamp(y, 1, H - 2);
-        for (const [ox, oy] of [[0, 0], [1, 0]]) {
-          const i = idx(Math.min(W - 2, x + ox), y), t = tiles[i];
-          if (t === TL.WALL || t === TL.RUIN) continue;
-          tiles[i] = t === TL.DEEP || t === TL.SHALLOW || t === TL.ICE ? TL.BRIDGE : TL.ROAD; obj[i] = 0;
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len, b1 = (Math.random() - 0.5) * len * 0.45, b2 = (Math.random() - 0.5) * len * 0.45;
+      const c1x = x0 + (x1 - x0) * 0.33 + nx * b1, c1y = y0 + (y1 - y0) * 0.33 + ny * b1, c2x = x0 + (x1 - x0) * 0.66 + nx * b2, c2y = y0 + (y1 - y0) * 0.66 + ny * b2;
+      const steps = Math.ceil(len * 2.2), ph = Math.random() * 6.28;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, u = 1 - t, wob = Math.sin(t * 9 + ph) * 0.7 * Math.sin(t * Math.PI);
+        const px = u * u * u * x0 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x1 + nx * wob, py = u * u * u * y0 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y1 + ny * wob;
+        for (let yy = Math.floor(py - 1.2); yy <= Math.ceil(py + 1.2); yy++) for (let xx = Math.floor(px - 1.2); xx <= Math.ceil(px + 1.2); xx++) {
+          if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1 || Math.hypot(xx - px, yy - py) > 1.05) continue;
+          const i2 = idx(xx, yy), tt = tiles[i2]; if (tt === TL.WALL || tt === TL.RUIN || tt === TL.BRIDGE) continue;
+          tiles[i2] = tt === TL.DEEP || tt === TL.SHALLOW || tt === TL.ICE ? TL.BRIDGE : TL.ROAD; obj[i2] = 0;
         }
       }
     };
-    const order = ruins.slice().sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
-    for (let i = 1; i < order.length; i++) {
-      const a = order[i], b = order[Math.max(0, i - 1 - OW.ri(0, 2))];
-      road(Math.floor(a.x), Math.floor(a.y), Math.floor(b.x), Math.floor(b.y));
+    const linked = new Set();
+    for (const a of ruins) {
+      const near = ruins.filter((r) => r !== a).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 2);
+      for (const b of near) { const k = ruins.indexOf(a) < ruins.indexOf(b) ? ruins.indexOf(a) + '-' + ruins.indexOf(b) : ruins.indexOf(b) + '-' + ruins.indexOf(a); if (linked.has(k)) continue; linked.add(k); road(Math.floor(a.x), Math.floor(a.y), Math.floor(b.x), Math.floor(b.y)); }
     }
+    { const start = ruins.reduce((m, r) => (Math.hypot(r.x - cx, r.y - cy) < Math.hypot(m.x - cx, m.y - cy) ? r : m), ruins[0]); // make sure the whole network is connected to the start
+      const comp = (s0) => { const seen = new Set([s0]); let ch = true; while (ch) { ch = false; for (const k of linked) { const [i, j] = k.split('-').map(Number); if (seen.has(ruins[i]) !== seen.has(ruins[j])) { seen.add(ruins[i]); seen.add(ruins[j]); ch = true; } } } return seen; };
+      for (let g = 0; g < 30; g++) { const seen = comp(start); if (seen.size >= ruins.length) break; let best = null; for (const a of seen) for (const b of ruins) if (!seen.has(b)) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (!best || d < best.d) best = { a, b, d }; }
+        linked.add(ruins.indexOf(best.a) + '-' + ruins.indexOf(best.b)); road(Math.floor(best.a.x), Math.floor(best.a.y), Math.floor(best.b.x), Math.floor(best.b.y)); } }
     for (const r of ruins) { // keep doorways clear
       obj[idx(Math.floor(r.x), Math.floor(r.y))] = 0;
     }
@@ -99,6 +104,7 @@
       for (let i = 0, g = 0; i < n && g < n * 30; g++) {
         const x = OW.ri(3, W - 4), y = OW.ri(3, H - 4);
         if (!land(x, y) || Math.hypot(x - cx, y - cy) < minD) continue;
+        if (props.some((q) => Math.hypot(q.x - (x * T + 8), q.y - (y * T + 8)) < 30)) continue; // never stack props
         fn(x * T + 8, y * T + 8, biome[idx(x, y)]); i++;
       }
     };
@@ -303,7 +309,7 @@
         for (let d = 4; d <= 160; d += 4) for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (this.free(nx, ny, r)) return { x: nx, y: ny }; }
         return { x, y };
       },
-      randomLandPos(px, py, minD) { for (let i = 0; i < 60; i++) { const x = OW.ri(3, W - 4), y = OW.ri(3, H - 4); if (land(x, y) && Math.hypot(x * T + 8 - px, y * T + 8 - py) > minD) return { x: x * T + 8, y: y * T + 8 }; } return null; },
+      randomLandPos(px, py, minD) { for (let i = 0; i < 60; i++) { const x = OW.ri(3, W - 4), y = OW.ri(3, H - 4); if (land(x, y) && Math.hypot(x * T + 8 - px, y * T + 8 - py) > minD && !props.some((q) => !q.gone && Math.hypot(q.x - (x * T + 8), q.y - (y * T + 8)) < 30)) return { x: x * T + 8, y: y * T + 8 }; } return null; },
       move(e, dx, dy, r) { if (this.free(e.x + dx, e.y, r)) e.x += dx; if (this.free(e.x, e.y + dy, r)) e.y += dy; },
       slow(px, py) { const t = this.tile(px, py); return t === TL.SHALLOW ? 0.6 : t === TL.MUD ? 0.85 : t === TL.SNOW ? 0.9 : t === TL.ROAD ? 1.1 : 1; },
     };
