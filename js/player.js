@@ -90,7 +90,7 @@
       p.xp -= p.xpNext; p.level++; p.points += 3; p.xpNext = OW.xpNeed(p.level);
       OW.recalc(p); p.hp = Math.min(p.S.maxHp, p.hp + p.S.maxHp * 0.25);
       OW.sfx('level'); if (p.level % 50 === 0) p.pendingUp++;
-      OW.msg(`LEVEL ${p.level}! +3 attribute points (TAB)`, '#ffe070'); OW.ring(p.x, p.y, 30, '#ffe070');
+      OW.G.floaters.push({ x: p.x, y: p.y + 16, text: 'Level up!', col: '#ffe070', t: 1.8, big: true, vy: 3 }); OW.ring(p.x, p.y, 30, '#ffe070');
     }
   };
   // ----- damage -----

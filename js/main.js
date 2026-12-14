@@ -106,7 +106,7 @@
       }
     }
     for (const a of [G.floaters, G.rings, G.beams, G.booms]) for (let i = a.length - 1; i >= 0; i--) { a[i].t -= dt; if (a[i].t <= 0) a.splice(i, 1); }
-    for (const f of G.floaters) f.y -= 18 * dt;
+    for (const f of G.floaters) f.y += (f.vy === undefined ? -18 : f.vy) * dt;
     for (let i = G.parts.length - 1; i >= 0; i--) { const q = G.parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; if (q.t <= 0) G.parts.splice(i, 1); }
     G.shake *= Math.pow(0.02, dt); if (G.blind > 0) G.blind -= dt;
     G.exploreT -= dt; if (G.exploreT <= 0) { G.exploreT = 0.3; UI.reveal(); }
