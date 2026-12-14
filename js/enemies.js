@@ -29,7 +29,7 @@
     const el = !!o.elite, cm = 1 + (G.player.S.curse || 0) / 100;
     const e = {
       id, def: d, x, y, name: d.name, sprite: id, elite: el, boss: false,
-      maxHp: d.hp * OW.sc.hp(m) * (el ? 8 : 1) * cm, dmg: d.dmg * OW.sc.dmg(m) * (el ? 1.8 : 1) * cm, spd: d.spd * (el ? 1.4 : 1) * OW.rand(0.92, 1.08),
+      maxHp: d.hp * OW.sc.hp(m) * (el ? 18 : 1) * cm, dmg: d.dmg * OW.sc.dmg(m) * (el ? 2.5 : 1) * cm, spd: d.spd * (el ? 1.5 : 1) * OW.rand(0.92, 1.08),
       r: d.r * (el ? 1.6 : 1), xp: d.xp * OW.sc.xp(m) * (el ? 2 : 1), flash: 0, stun: 0, slow: null, dots: [], atkT: OW.rand(0, 0.5),
       shootT: OW.rand(0.5, d.shoot ? d.shoot.cd : 1), blinkT: OW.rand(2, 5), sumT: 5, t: Math.random() * 10, dead: false, scale: el ? 2 : 1,
     };
@@ -74,7 +74,7 @@
       const k = G.eventIdx + 1; G.eventIdx = k; G.nextEvent = (k + 1) * 300;
       if (k % 2 === 0) OW.spawnBoss(k / 2 - 1);
       else {
-        const n = 3 + Math.floor(m / 15); OW.msg('ELITES APPROACH!', '#ffd820');
+        const n = 8 + Math.floor(m / 5); OW.msg('ELITES APPROACH!', '#ffd820');
         for (let i = 0; i < n; i++) {
           let id; do { id = pickType(m, G.world.biomeAt(p.x, p.y)); } while (id === 'bat');
           const pos = spawnPos(220, 300, OW.ENEMIES[id].phase); if (pos) OW.spawnEnemy(id, pos.x, pos.y, { elite: true });
@@ -96,7 +96,7 @@
     if (S.killheal) p.hp = Math.min(S.maxHp, p.hp + S.maxHp * S.killheal);
     OW.floater(e.x, e.y - 14, '+' + OW.fmt(xp) + ' xp', roll > 1 ? '#ffd040' : '#70d8ff', roll > 1);
     if (roll > 1) { OW.floater(e.x, e.y - 24, `x${roll} XP!`, roll === 25 ? '#ff60ff' : '#ffd040', true); OW.burst(e.x, e.y, 14, '#ffd040'); }
-    const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 3 : 1;
+    const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 5 : 1;
     const items = OW.lootRolls(rolls, G.danger, S.luck);
     for (const it of items) OW.addDrop(it, e.x, e.y, e.boss ? 300 : 90);
     OW.burst(e.x, e.y, e.boss ? 40 : 8, e.boss ? '#30e0ff' : e.elite ? '#ffd820' : '#a02020');
