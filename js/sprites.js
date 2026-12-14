@@ -35,12 +35,26 @@
     reaper: ['.....kkkkkk.yyy.', '...kkddddddkyyk.', '..kddddddddkyk..', '..kddkkddkkdk...', '..kddkcddckdk.S.', '..kddddddddk..S.', '...kddkkkdk...S.', '..kdddddddddkkS.', '.kddddSddddddkS.', 'kddddSSdddddddkS', 'kdddddSdddddddk.', 'kddddddddddddk..', '.kdddddddddddk..', '..kddkdddkddk...', '...kk.kdk.kk....', '........k.......'],
   };
   const cache = {};
+  // lighting pass: rim light on upper-left edges, shade on lower-right edges, vertical gradient and fine grain (f = hd pixels per source cell)
+  const lit = (c, f) => {
+    const w = c.width, h = c.height, x = c.getContext('2d'), im = x.getImageData(0, 0, w, h), d = im.data, o = new Uint8ClampedArray(d), st = Math.max(1, Math.round(f / 2));
+    const edge = (i, j) => { if (i < 0 || j < 0 || i >= w || j >= h) return true; const k = (j * w + i) * 4; return o[k + 3] < 128 || (o[k] * 0.3 + o[k + 1] * 0.59 + o[k + 2] * 0.11) < 42; };
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = (j * w + i) * 4; if (o[k + 3] < 128) continue; const lum = o[k] * 0.3 + o[k + 1] * 0.59 + o[k + 2] * 0.11; if (lum < 42) continue;
+      let m = 1.07 - 0.17 * (j / h);
+      if (edge(i - st, j - st) || edge(i, j - st)) m += 0.2; else if (edge(i + st, j + st) || edge(i, j + st)) m -= 0.22;
+      const nz = (Math.imul(i + 11, 374761393) ^ Math.imul(j + 7, 668265263)) >>> 0; m += ((nz % 1000) / 1000 - 0.5) * 0.1;
+      if (lum > 190) m = 1 + (m - 1) * 0.3; // eyes / glows stay bright
+      d[k] = Math.min(255, o[k] * m); d[k + 1] = Math.min(255, o[k + 1] * m); d[k + 2] = Math.min(255, o[k + 2] * m);
+    }
+    x.putImageData(im, 0, 0); return c;
+  };
   // Sprites are returned at 2x device resolution (EPX-smoothed); bosses/elites are 4x. World size = width / 2.
   OW.spr = (id, v) => {
     const key = id + (v || '');
     if (cache[key]) return cache[key];
     let hd = cache['_' + id];
-    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(OW.epx(m))) : OW.epx(OW.epx(m)); cache['_' + id] = hd; }
+    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(OW.epx(m))) : OW.epx(OW.epx(m)); lit(hd, BOSS[id] ? 8 : 4); cache['_' + id] = hd; }
     let out = hd;
     if (v === 'e') out = OW.glowSprite(OW.epx(hd), '#ffd820', 4);
     else if (v === 'b') out = OW.glowSprite(hd, '#30e0ff', 4);
