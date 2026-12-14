@@ -57,7 +57,7 @@
     S.faithRegen = 0.6 + Av.faith * 0.08;
     S.maxStam = p.race === 'orc' ? 150 : 100; S.stamRegen = 14 + Av.end * 0.6;
     S.armor = (armor + Av.tou * 1.5) * (1 + (fx.armorPct || 0));
-    S.dr = Math.min(0.9, S.armor / (S.armor + 60 + lvl * 10) + (fx.dr || 0) + (bf.dr || 0));
+    { const raw = S.armor / (S.armor + 60 + lvl * 10) + (fx.dr || 0) + (bf.dr || 0); S.drRaw = raw; S.dr = raw <= 0.6 ? raw : 0.6 + 0.3 * (1 - Math.exp(-(raw - 0.6) / 0.3)); } // soft cap: diminishing returns above 60%, approaches 90%
     let msm = 1 + Av.end * 0.004 + (gear.ms || 0) / 100 + (fx.ms || 0) + (bf.ms || 0) - msPen;
     if (msm > 1.4) msm = 1.4 + (msm - 1.4) * 0.35; // soft cap: diminishing returns above +40%
     S.move = 62 * R.speed * Math.min(2, msm);
@@ -89,7 +89,7 @@
     while (p.xp >= p.xpNext) {
       p.xp -= p.xpNext; p.level++; p.points += 3; p.xpNext = OW.xpNeed(p.level);
       OW.recalc(p); p.hp = Math.min(p.S.maxHp, p.hp + p.S.maxHp * 0.25);
-      OW.sfx('level'); if (p.level % 100 === 0) p.pendingUp++;
+      OW.sfx('level'); if (p.level % 50 === 0) p.pendingUp++;
       OW.msg(`LEVEL ${p.level}! +3 attribute points (TAB)`, '#ffe070'); OW.ring(p.x, p.y, 30, '#ffe070');
     }
   };

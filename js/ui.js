@@ -72,7 +72,7 @@
   };
   UI.showUpgrade = () => {
     const p = OW.G.player, pool = OW.UPGRADES.filter((u) => (p.up[u.id] || 0) < u.max), picks = [];
-    while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    while (picks.length < 6 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     $('#screen').className = ''; $('#screen').innerHTML = `<div class="card wide"><h1>Ability Upgrade</h1><h2>Level ${p.level} reached — choose one permanent spell upgrade</h2><div class="races">` +
       picks.map((u) => `<div class="race" data-u="${u.id}"><h3>${u.name}</h3><p class="dim">${u.spell}</p><p class="ab"><b>${u.desc}</b></p><p class="dim">Rank ${(p.up[u.id] || 0) + 1} / ${u.max}</p><button class="btn">Choose</button></div>`).join('') + `</div></div>`;
     document.querySelectorAll('[data-u]').forEach((el) => (el.onclick = () => {
@@ -186,7 +186,7 @@
     const luck = S.A.luck, c5 = OW.xpChance5(luck);
     const w = p.eq.main || { kind: 'fists', dmg: 3 }; const row = (a, b) => `<div class="srow"><span>${a}</span><b>${b}</b></div>`;
     const stats = [
-      row('Health', `${Math.ceil(p.hp)}/${Math.ceil(S.maxHp)}  (+${(S.hpRegen + S.maxHp * 0.002).toFixed(1)}/s)`), row('Armor', `${Math.round(S.armor)} (${Math.round(S.dr * 100)}% reduction)`),
+      row('Health', `${Math.ceil(p.hp)}/${Math.ceil(S.maxHp)}  (+${(S.hpRegen + S.maxHp * 0.002).toFixed(1)}/s)`), row('Armor', `${Math.round(S.armor)} (${Math.round(S.dr * 100)}% reduction${S.drRaw > 0.6 ? ', soft-capped from ' + Math.round(S.drRaw * 100) + '%' : ''})`),
       row('Mana', `${Math.floor(S.maxMana)} (+${S.manaRegen.toFixed(1)}/s)`), row('Faith', `${Math.floor(S.maxFaith)} (+${S.faithRegen.toFixed(1)}/s)`), row('Stamina', `${Math.floor(S.maxStam)} (+${S.stamRegen.toFixed(0)}/s)`),
       row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
       row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),

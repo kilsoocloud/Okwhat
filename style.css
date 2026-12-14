@@ -116,3 +116,5 @@ body.touch #abil{bottom:.5%}body.touch .ab{font-size:.7em}
 #abil .ai kbd{position:absolute;right:-.3em;bottom:-.3em;width:1.5em;margin:0;font-size:.8em;line-height:1.25;padding:0}
 #abil .ab.cd .ai img{filter:brightness(.5)}
 #abil .at{white-space:nowrap;font-size:.82em;line-height:1.25}#abil .ab{min-width:0}
+.card.wide{max-height:94vh;overflow:auto}#screen .races .race{font-size:.78em}
+.card.wide h1{font-size:2.2em;margin:.1em 0}.card.wide h2{font-size:1em;margin:.2em 0}.card.wide .race h3{font-size:1.15em}.card.wide .race .btn{padding:.2em}.card.wide .races{gap:.6em}
