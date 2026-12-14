@@ -212,8 +212,25 @@
       if (e.boss && e.enraged) { g.fillStyle = 'rgba(255,30,30,' + (0.12 + 0.08 * Math.sin(t * 8)) + ')'; g.beginPath(); g.arc(x, y, e.r * 2.2, 0, OW.TAU); g.fill(); }
       else if (e.elite) { g.fillStyle = 'rgba(255,216,32,' + (0.08 + 0.05 * Math.sin(t * 5)) + ')'; g.beginPath(); g.arc(x, y, e.r * 1.6, 0, OW.TAU); g.fill(); }
       if (e.def.phase && !e.boss) g.globalAlpha = 0.7; if (e.stun > 0) g.globalAlpha = 0.6;
-      const bob = e.def.fly ? Math.sin(e.t * 8) * 2 : 0, face = e.x > G.player.x ? -1 : 1;
-      const sw = s.width / 4, sh2 = s.height / 4; g.save(); g.translate(x, R2(y - sh2 / 2 + bob)); g.scale(face, 1); g.drawImage(s, -sw / 2, 0, sw, sh2); g.restore(); g.globalAlpha = 1;
+      const bob = e.def.fly ? Math.sin(e.t * 8) * 2 : 0, face = e.x > G.player.x ? -1 : 1, d0 = e.def;
+      // ---- procedural animation: walk cycle, idle breathing, attack lunge / recoil, wind-ups ----
+      if (e.ax === undefined) { e.ax = e.x; e.ay = e.y; e.wp = Math.random() * 6; e.mvA = 0; }
+      const mv = Math.min(3, Math.hypot(e.x - e.ax, e.y - e.ay)); e.ax = e.x; e.ay = e.y; e.wp += mv * 0.42; e.mvA = e.mvA * 0.85 + mv * 0.15;
+      const amp = Math.min(1, e.mvA * 2.5), pdx = G.player.x - e.x, pdy = G.player.y - e.y, pd = Math.hypot(pdx, pdy) || 1, ux = pdx / pd, uy = pdy / pd;
+      let hop = d0.fly ? 0 : Math.abs(Math.sin(e.wp)) * 2.2 * amp, rot = d0.fly ? 0 : Math.sin(e.wp) * 0.09 * amp, sx = 1, sy = 1 + Math.sin(e.t * 3) * 0.02, ox = 0, oy = 0;
+      if (d0.fly) { const fl = Math.sin(e.t * 16); sx = 1 + fl * 0.1; sy = 1 - fl * 0.07; } else { const q = Math.sin(e.wp * 2) * 0.05 * amp; sy += q; sx -= q; }
+      let slash = -1, muzzle = -1;
+      const cdA = e.elite ? 0.55 : 0.9, ageA = cdA - e.atkT;
+      if (!d0.shoot && e.atkT !== undefined && ageA >= 0 && ageA < 0.3) { const k = ageA / 0.3, l = Math.sin(k * Math.PI); ox += ux * l * 5; oy += uy * l * 4; sy *= 1 - 0.14 * l; sx *= 1 + 0.12 * l; rot += face * l * 0.18; slash = k; }
+      if (d0.shoot) { const ageS = d0.shoot.cd * (e.elite ? 0.6 : 1) - e.shootT; if (e.shootT !== undefined && ageS >= 0 && ageS < 0.28) { const k = ageS / 0.28, l = Math.sin(k * Math.PI); ox -= ux * l * 2.4; oy -= uy * l * 1.8; sx *= 1 - 0.08 * l; sy *= 1 + 0.1 * l; muzzle = k; } }
+      if (e.cs === 'wind') { sy *= 0.84; sx *= 1.12; ox += (Math.random() - 0.5) * 1.2; hop = 0; }
+      else if (e.cs === 'dash') { sx *= 1.18; sy *= 0.92; rot = face * 0.28; hop = 0; }
+      if (e.ss > 0) { sy *= 1 + 0.16 * Math.min(1, (1 - e.ss) * 2); hop += 3 * Math.min(1, (1 - e.ss) * 2); }
+      if (e.stun > 0) { rot += Math.sin(e.t * 30) * 0.08; }
+      const SC = e.boss ? 1.1 : 1.25, sw = s.width / 4 * SC, sh2 = s.height / 4 * SC;
+      g.save(); g.translate(x + ox, R2(y + sh2 / 2 - hop + bob + oy)); g.rotate(rot); g.scale(face * sx, sy); g.drawImage(s, -sw / 2, -sh2, sw, sh2); g.restore(); g.globalAlpha = 1;
+      if (slash >= 0 && slash > 0.1) { const a = Math.atan2(uy, ux); g.strokeStyle = 'rgba(255,240,220,' + (0.75 * (1 - slash)) + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(x + ux * (e.r + 2), y + uy * (e.r + 2) - 2, 7, a - 1.0 + slash * 0.8, a + 0.2 + slash * 0.8); g.stroke(); }
+      if (muzzle >= 0) { g.fillStyle = 'rgba(255,230,160,' + (0.6 * (1 - muzzle)) + ')'; g.beginPath(); g.arc(x + ux * (e.r + 2), y + uy * (e.r + 2) - 2, 3.5 * (1 - muzzle * 0.5), 0, OW.TAU); g.fill(); }
       if (e.boss && e.shield > 0) { g.strokeStyle = '#88aaff'; g.globalAlpha = 0.6 + 0.3 * Math.sin(t * 6); g.lineWidth = 2; g.beginPath(); g.arc(x, y, e.r * 1.5, 0, OW.TAU); g.stroke(); g.globalAlpha = 1; }
       if (!e.boss && (e.elite || e.hp < e.maxHp)) { const bw = Math.max(12, e.r * 2); g.fillStyle = '#000'; g.fillRect(x - bw / 2 - 1, y - e.r - 9, bw + 2, 4); g.fillStyle = e.elite ? '#ffd820' : '#c02828'; g.fillRect(x - bw / 2, y - e.r - 8, bw * (e.hp / e.maxHp), 2); }
     }
