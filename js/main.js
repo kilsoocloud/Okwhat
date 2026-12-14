@@ -309,7 +309,7 @@
     lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, VW, VH); lg.fillStyle = blind ? 'rgba(2,1,6,.94)' : 'rgba(3,2,9,.93)'; lg.fillRect(0, 0, VW, VH);
     lg.globalCompositeOperation = 'destination-out';
     const L = (x, y, r, a) => { const gr = lg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.5, `rgba(0,0,0,${a * 0.75})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = gr; lg.fillRect(x - r, y - r, r * 2, r * 2); };
-    if (blind) L(p.x - cx, p.y - cy, 50, 1); else { L(p.x - cx, p.y - cy, 135, 1); L(p.x - cx, p.y - cy, 70, 0.5); }
+    if (blind) L(p.x - cx, p.y - cy, 50, 1); else { L(p.x - cx, p.y - cy, 105, 1); L(p.x - cx, p.y - cy, 52, 0.5); }
     if (!blind) {
       for (const pr of G.world.props) if (!pr.used && (pr.t === 'shrine' || pr.t === 'altar') && OW.dist(pr.x, pr.y, p.x, p.y) < 320) L(pr.x - cx, pr.y - cy, 38, 0.7);
       if (G.boss) L(G.boss.x - cx, G.boss.y - cy, 90, 0.7);
@@ -319,7 +319,7 @@
       for (const b of G.booms) L(b.x - cx, b.y - cy, b.r * 1.6, 0.7);
     }
     g.imageSmoothingEnabled = true; g.drawImage(light, 0, 0, VW, VH); g.imageSmoothingEnabled = false;
-    if (!blind) { const px = p.x - cx, py = p.y - cy, fl = 1 + Math.sin(performance.now() / 260) * 0.04, gr = g.createRadialGradient(px, py, 0, px, py, 120 * fl); gr.addColorStop(0, 'rgba(255,196,120,.16)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(px - 130, py - 130, 260, 260); g.globalCompositeOperation = 'source-over'; }
+    if (!blind) { const px = p.x - cx, py = p.y - cy, fl = 1 + Math.sin(performance.now() / 260) * 0.04, gr = g.createRadialGradient(px, py, 0, px, py, 95 * fl); gr.addColorStop(0, 'rgba(255,196,120,.16)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(px - 130, py - 130, 260, 260); g.globalCompositeOperation = 'source-over'; }
   }
 
   // ---------- loop ----------

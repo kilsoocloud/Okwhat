@@ -132,8 +132,8 @@
     if (key !== abilKey) {
       abilKey = key;
       const resName = { stam: 'stamina', mana: 'mana', faith: 'faith' };
-      $('#abil').innerHTML = slots.map((s) => `<div class="ab ${s.cd > 0 ? 'cd' : s.ok ? '' : 'dis'}"><kbd>${s.k}</kbd>${s.d.name}<br>${s.cd > 0 ? cdTxt(s.cd) : s.c + ' ' + resName[s.d.res]}</div>`).join('') + (offA ? '' : '<div class="ab dis"><kbd>C</kbd>Off-hand<br>none equipped</div>') +
-        (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><kbd>R</kbd>${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</div>` : `<div class="ab on">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</div>`);
+      $('#abil').innerHTML = slots.map((s) => `<div class="ab ${s.cd > 0 ? 'cd' : s.ok ? '' : 'dis'}"><span class="ai"><img src="${OW.abilIcon(s.d.key)}"><kbd>${s.k}</kbd></span><span class="at">${s.d.name}<br>${s.cd > 0 ? cdTxt(s.cd) : s.c + ' ' + resName[s.d.res]}</span></div>`).join('') + (offA ? '' : '<div class="ab dis"><span class="ai"><kbd>C</kbd></span><span class="at">Off-hand<br>none equipped</span></div>') +
+        (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><span class="ai"><img src="${OW.abilIcon(R.ability.name === 'Bloodlust' ? 'bloodlust' : 'ascend')}"><kbd>R</kbd></span><span class="at">${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</span></div>` : `<div class="ab on"><span class="ai"><img src="${OW.abilIcon('lineage')}"></span><span class="at">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</span></div>`);
       $('#buffs').innerHTML = p.buffs.map((x) => `<span style="border-color:${x.col}">${x.name} ${Math.ceil(x.t)}s</span>`).join('') + (p.harvest ? `<span>Souls ×${p.harvest}</span>` : '');
     }
     $('#blind').className = G.blind > 0 ? '' : 'hidden';
