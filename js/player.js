@@ -34,7 +34,7 @@
       gear.curse = (gear.curse || 0) + (it.curse || 0);
       armor += it.armor || 0; block = Math.max(block, it.block || 0);
       if (it.atype === 'plate') msPen += OW.ARMOR_TYPES.plate.msPen;
-      for (const e of it.fx) { const d = OW.effectDef(e.id); fx[d.k] = (fx[d.k] || 0) + d.b * e.m; }
+      for (const e of it.fx) { const d = OW.effectDef(e.id); fx[d.k] = (fx[d.k] || 0) + (d.k === 'fireAura' ? Math.min(0.2, d.b * e.m) : d.b * e.m); }
     });
     const bf = {};
     for (const b of p.buffs) for (const k in b.buff) bf[k] = (bf[k] || 0) + b.buff[k];
@@ -412,7 +412,7 @@
       if (S.frostAura || S.fireAura) for (const t of OW.nearEnemies(p.x, p.y, 70)) {
         if (t.dead) continue;
         if (S.frostAura) t.slow = { t: 0.8, v: Math.min(0.6, S.frostAura) };
-        if (S.fireAura) OW.dealDamage(t, OW.wepBase(p, p.eq.main || p.eq.off || { kind: 'fists', dmg: 3 }) * S.fireAura * 0.5, false);
+        if (S.fireAura) OW.dealDamage(t, S.maxHp * Math.min(0.2, S.fireAura) * 0.5, false);
       }
     }
     // regen

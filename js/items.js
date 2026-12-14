@@ -19,7 +19,7 @@
     return -1;
   };
   function pickEffects(n, tagChar, exclude) {
-    const pool = OW.EFFECTS.filter((e) => e.tag.includes(tagChar));
+    const pool = OW.EFFECTS.filter((e) => e.tag.includes(tagChar) && (e.id !== 'fortune' || Math.random() < 0.12)); // XP effect is rare
     const out = [];
     while (out.length < n && pool.length) {
       const e = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
@@ -29,7 +29,7 @@
   }
   function rollStats(pool, n, rar, L, sm) {
     const out = [], used = new Set(), r = R[rar], il = OW.ilvlMult(L);
-    pool = pool.slice();
+    pool = pool.filter((k) => k !== 'hp' && k !== 'hpr' && (k !== 'xp' || Math.random() < 0.12)); // no max health / regen stats; XP is rare
     for (let i = 0; i < n && pool.length; i++) {
       const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
       const d = OW.STATS[k];
@@ -55,7 +55,7 @@
       const keys = Object.keys(OW.WEAPONS).filter((k) => k !== 'fists' && (slot === 'main' || OW.WEAPONS[k].hands === 1));
       kind = o.kind || OW.pick(slot === 'off' ? keys : keys);
       const w = OW.WEAPONS[kind];
-      Object.assign(it, { kind, wep: 1, hands: w.hands, dmg: w.dmg * r.wmult * il * OW.rand(0.92, 1.08) });
+      Object.assign(it, { kind, wep: 1, hands: w.hands, dmg: w.dmg * r.wmult * il * OW.rand(0.92, 1.08) * (w.cls === 'melee' && rar > 0 ? 0.88 : 1) });
       it.slot = o.kind ? (slot === 'off' ? 'off' : 'main') : slot;
       tag = 'w'; nameBase = w.name;
       if (w.cls === 'ranged') { // more projectiles + piercing OR ricochet, scaling with tier
@@ -96,6 +96,7 @@
     }
     it.kind = it.kind || slot;
     it.fx = pickEffects(r.fx, tag === 'w' ? 'w' : tag === 'a' ? 'a' : 'j');
+    for (const e of it.fx) if (e.id === 'fireaura') e.m = Math.round((0.05 + 0.15 * Math.max(0, Math.min(1, (rar - 4) / 4))) * 1000) / 1000; // Blazing Aura: 5% (rarity 4) .. 20% (Absolute) of max health per second
     // curse: Mythic Epic and above carry a curse that scales with tier
     if (rar >= 6) it.curse = Math.round(OW.rand(0.85, 1.15) * [0, 0, 0, 0, 0, 0, 12, 22][rar] * 10) / 10;
     // name
