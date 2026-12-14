@@ -74,7 +74,7 @@
     S.exec = fx.exec || 0; S.ls = fx.ls || 0; S.bane = fx.bane || 0; S.spec = fx.spec || 0; S.echo = fx.echo || 0; S.shock = fx.shock || 0;
     S.poison = fx.poison || 0; S.bolt = fx.bolt || 0; S.scorch = fx.scorch || 0; S.freeze = fx.freeze || 0; S.rico = fx.rico || 0; S.meteor = fx.meteor || 0; S.grav = fx.grav || 0; S.weak = fx.weak || 0; S.nth = fx.nth || 0; S.rage = fx.rage || 0; S.killheal = fx.killheal || 0; S.retri = fx.retri || 0; S.laegis = fx.laegis || 0; S.frostAura = fx.frostAura || 0; S.fireAura = fx.fireAura || 0;
     S.bleed = fx.bleed || 0; S.burn = fx.burn || 0; S.chill = fx.chill || 0; S.wind = fx.wind || 0;
-    S.magnet = 1 + (fx.magnet || 0); S.explode = fx.explode || 0; S.harvestV = fx.harvest || 0; S.luck = Av.luck;
+    S.magnet = 1 + (fx.magnet || 0); S.explode = fx.explode || 0; S.harvestV = fx.harvest || 0; S.luck = Av.luck; S.curseItems = S.curse; { const L = S.luck; S.curseLuck = Math.max(0, Math.min(L, 1000) - 500) * 0.25 + Math.max(0, Math.min(L, 2000) - 1000) * 0.5 + Math.max(0, L - 2000) * 1; S.curse = S.curseItems + S.curseLuck; }
     const old = p.S; p.S = S;
     if (old) { p.hp = Math.min(p.hp, S.maxHp); } return S;
   };
@@ -175,7 +175,7 @@
     if (Math.random() < S.dodge) { OW.floater(p.x, p.y - 12, 'EVADE', '#80ffd0'); return; }
     let d = a * (1 - S.dr);
     if (S.block && Math.random() < S.block) { d *= 0.5; OW.floater(p.x, p.y - 18, 'BLOCK', '#a0b0ff'); }
-    p.hp -= d; p.hitFlash = 0.15; p.invuln = 0.12; OW.sfx('hurt'); G.shake = Math.max(G.shake, Math.min(4, 1 + d / S.maxHp * 10));
+    p.hpDelay = 0.5; p.hp -= d; p.hitFlash = 0.15; p.invuln = 0.12; OW.sfx('hurt'); G.shake = Math.max(G.shake, Math.min(4, 1 + d / S.maxHp * 10));
     OW.floater(p.x, p.y - 10, '-' + OW.fmt(d), '#ff5050');
     if (S.thorns && src && src.hp > 0 && !src.dead) OW.dealDamage(src, d * S.thorns, false);
     const pb = Math.max(d * 2, OW.wepBase(p, p.eq.main || p.eq.off || { kind: 'fists', dmg: 3 }) * 1.5);
@@ -248,9 +248,10 @@
     const main = p.eq.main, off = p.eq.off && p.eq.off.wep ? p.eq.off : null;
     const w = main || (off ? null : FISTS);
     let aps = 1, cost = 0;
-    if (w && OW.WEAPONS[w.kind].cls === 'melee') cost += OW.WEAPONS[w.kind].sta || 3;
-    if (off && (!main || main.hands === 1) && OW.WEAPONS[off.kind].cls === 'melee') cost += (OW.WEAPONS[off.kind].sta || 3) * (w ? 0.5 : 1);
-    if (cost > 0) { if (p.stam < cost) { OW.hint('Out of stamina'); p.cd.atk = 0.15; return; } p.stam -= cost; p.stamDelay = Math.max(p.stamDelay, 0.35); }
+    const stc = (d) => (d.cls === 'melee' ? d.sta || 3 : d.sta || 0);
+    if (w) cost += stc(OW.WEAPONS[w.kind]);
+    if (off && (!main || main.hands === 1)) cost += stc(OW.WEAPONS[off.kind]) * (w ? 0.5 : 1);
+    if (cost > 0) { if (p.stam < cost) { OW.hint('Out of stamina'); p.cd.atk = 0.15; return; } p.stam -= cost; } // basic attacks no longer pause stamina regen
     if (w) { const d = OW.WEAPONS[w.kind]; aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, w, 1, p.aim); }
     if (off && (!main || main.hands === 1)) { const d = OW.WEAPONS[off.kind]; if (!w) aps = d.aps * (d.school === 'phys' ? p.S.aps : 1); fireWeapon(p, off, w ? 0.5 : 1, p.aim + (w ? 0.08 : 0)); }
     p.cd.atk = 1 / aps; p.faceT = 0.7;
@@ -416,7 +417,7 @@
       }
     }
     // regen
-    p.hp = Math.min(S.maxHp, p.hp + (S.hpRegen + S.maxHp * 0.002) * dt);
+    p.hpDelay = (p.hpDelay || 0) - dt; if (p.hpDelay <= 0) p.hp = Math.min(S.maxHp, p.hp + (S.hpRegen + S.maxHp * 0.002) * dt); // taking damage pauses health regen for 0.5s
     p.mana = Math.min(S.maxMana, p.mana + S.manaRegen * dt);
     p.faith = Math.min(S.maxFaith, p.faith + S.faithRegen * dt);
     // movement

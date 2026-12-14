@@ -98,7 +98,7 @@
     it.fx = pickEffects(r.fx, tag === 'w' ? 'w' : tag === 'a' ? 'a' : 'j');
     for (const e of it.fx) if (e.id === 'fireaura') e.m = Math.round((0.05 + 0.15 * Math.max(0, Math.min(1, (rar - 4) / 4))) * 1000) / 1000; // Blazing Aura: 5% (rarity 4) .. 20% (Absolute) of max health per second
     // curse: Mythic Epic and above carry a curse that scales with tier
-    if (rar >= 6) it.curse = Math.round(OW.rand(0.85, 1.15) * [0, 0, 0, 0, 0, 0, 12, 22][rar] * 10) / 10;
+    if (rar >= 6) it.curse = Math.round(OW.rand(0.85, 1.15) * [0, 0, 0, 0, 0, 0, 36, 66][rar] * 10) / 10;
     // name
     if (rar >= 5) it.name = OW.pick(UNIQ) + ' ' + nameBase;
     else {

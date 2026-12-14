@@ -199,7 +199,7 @@
       row('Mana', `${Math.floor(S.maxMana)} (+${S.manaRegen.toFixed(1)}/s)`), row('Faith', `${Math.floor(S.maxFaith)} (+${S.faithRegen.toFixed(1)}/s)`), row('Stamina', `${Math.floor(S.maxStam)} (+${S.stamRegen.toFixed(0)}/s)`),
       row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
       row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),
-      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Curse', S.curse ? `<span style="color:#c0306a">+${Math.round(S.curse * 10) / 10}% enemies, health, damage</span>` : 'None'), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
+      row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Curse', S.curse ? `<span style="color:#c0306a">+${Math.round(S.curse * 10) / 10}% enemies, health, damage${S.curseLuck > 0 ? ' (' + Math.round(S.curseLuck * 10) / 10 + '% from luck)' : ''}</span>` : 'None'), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
       Object.keys(p.up).length ? row('Spell upgrades', Object.entries(p.up).map(([k, v]) => OW.UPGRADES.find((u) => u.id === k).name + ' ×' + v).join(', ')) : '',
       p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
     ].join('');
@@ -238,7 +238,7 @@
       if (t.dataset.add) { const n = t.dataset.n === 'all' ? p.points : Math.min(+t.dataset.n, p.points); if (n > 0) { p.points -= n; p.alloc[t.dataset.add] += n; OW.recalc(p); refresh(); } return; }
       if (t.id === 'sort') { const items = p.inv.filter(Boolean).sort((a, b) => b.rar - a.rar || a.slot.localeCompare(b.slot) || b.ilvl - a.ilvl); p.inv = items.concat(new Array(OW.INV_SIZE - items.length).fill(null)); return refresh(); }
       if (t.id === 'fmode') { UI.forgeMode = !UI.forgeMode; return refresh(); }
-      if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= OW.R_ML ? -1 : p.autoDiscard + 1; return refresh(); }
+      if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= OW.R_ML ? -1 : p.autoDiscard + 1; OW.G.drops = OW.G.drops.filter((d) => d.item.rar > p.autoDiscard); return refresh(); }
       if (t.id === 'forge') {
         const [a, b] = UI.forge, r = OW.forge(a, b); if (r.err) { OW.hint(r.err); return; }
         p.inv[p.inv.indexOf(a)] = null; p.inv[p.inv.indexOf(b)] = r.item; UI.forge = [null, null]; OW.msg('Forged: ' + r.item.name, '#fff'); return refresh();

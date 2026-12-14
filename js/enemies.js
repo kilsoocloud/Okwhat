@@ -85,6 +85,7 @@
   // ----- death & loot -----
   OW.addDrop = (item, x, y, life) => {
     const G = OW.G, a = Math.random() * OW.TAU, d = OW.rand(4, 20);
+    if (item.rar <= G.player.autoDiscard) return; // auto-discard: matching items never spawn
     G.drops.push({ item, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, t: 0, life: life || 90 });
   };
   OW.killEnemy = (e) => {
