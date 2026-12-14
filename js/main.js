@@ -317,7 +317,7 @@
   }
   function lighting(cx, cy) {
     const G = OW.G, p = G.player, blind = G.blind > 0;
-    lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, VW, VH); lg.fillStyle = blind ? 'rgba(2,1,6,.94)' : 'rgba(3,2,9,.93)'; lg.fillRect(0, 0, VW, VH);
+    lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, VW, VH); lg.fillStyle = blind ? 'rgba(2,1,6,.94)' : 'rgba(9,2,14,.93)'; lg.fillRect(0, 0, VW, VH);
     lg.globalCompositeOperation = 'destination-out';
     const L = (x, y, r, a) => { const gr = lg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.5, `rgba(0,0,0,${a * 0.75})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = gr; lg.fillRect(x - r, y - r, r * 2, r * 2); };
     if (blind) L(p.x - cx, p.y - cy, 50, 1); else { L(p.x - cx, p.y - cy, 105, 1); L(p.x - cx, p.y - cy, 52, 0.5); }

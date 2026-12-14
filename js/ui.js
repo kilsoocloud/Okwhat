@@ -24,18 +24,18 @@
   UI.init = () => {
     $('#hud').innerHTML = `
     <div id="bars">
-      <div class="lvl"><span id="lvl">Lv 1</span> <span id="pts"></span></div>
-      <div class="bar hp"><i id="b-hp"></i><b id="t-hp"></b></div>
-      <div class="bar mp"><i id="b-mp"></i><b id="t-mp"></b></div>
-      <div class="bar fa"><i id="b-fa"></i><b id="t-fa"></b></div>
-      <div class="bar st"><i id="b-st"></i><b id="t-st"></b></div>
-      <div class="bar xp"><i id="b-xp"></i><b id="t-xp"></b></div><div id="xpfeed"></div>
+      <div class="lvl">✠ <span id="lvl">Lv 1</span> <span id="pts"></span></div>
+      <div class="bar hp" data-i="♥"><i id="b-hp"></i><b id="t-hp"></b></div>
+      <div class="bar mp" data-i="✦"><i id="b-mp"></i><b id="t-mp"></b></div>
+      <div class="bar fa" data-i="✚"><i id="b-fa"></i><b id="t-fa"></b></div>
+      <div class="bar st" data-i="⚔"><i id="b-st"></i><b id="t-st"></b></div>
+      <div class="bar xp" data-i="✧"><i id="b-xp"></i><b id="t-xp"></b></div><div id="xpfeed"></div>
       <div id="buffs"></div>
     </div>
     <div id="clock"><div id="time">0:00</div><div id="next"></div></div>
     <div id="boss" class="hidden"><div id="bname"></div><div class="bar bh"><i id="b-bh"></i><i id="b-bs"></i></div><div id="binfo"></div></div>
     <div id="msgs"></div><div id="hint"></div><div id="prompt"></div>
-    <div id="side"><canvas id="mini" width="120" height="120"></canvas><div id="biome"></div></div>
+    <div id="side"><div id="miniwrap"><canvas id="mini" width="120" height="120"></canvas><i class="mk n">✠</i><i class="mk e">◆</i><i class="mk s">✠</i><i class="mk w">◆</i></div><div id="biome"></div></div>
     <div id="abil"></div>
     <div id="blind" class="hidden"></div>`;
   };
@@ -154,7 +154,8 @@
       const r = d.item.rar, R = OW.RARITIES[r];
       let x = big ? d.x / 16 * sc : (d.x / 16 - px) * sc + c.width / 2, y = big ? d.y / 16 * sc : (d.y / 16 - py) * sc + c.height / 2;
       const sz = 2 + Math.min(r, 6) * 0.6 + (r >= 7 ? 1 : 0), m = sz / 2 + 1;
-      if (x < m || y < m || x > c.width - m || y > c.height - m) { if (r < 3) continue; x = OW.clamp(x, m, c.width - m); y = OW.clamp(y, m, c.height - m); }
+      if (big) { if (x < m || y < m || x > c.width - m || y > c.height - m) { if (r < 3) continue; x = OW.clamp(x, m, c.width - m); y = OW.clamp(y, m, c.height - m); } }
+      else { const ccx = c.width / 2, ddx = x - ccx, ddy = y - c.height / 2, dd = Math.hypot(ddx, ddy), RR = c.width / 2 - m - 2; if (dd > RR) { if (r < 3) continue; x = ccx + ddx / dd * RR; y = c.height / 2 + ddy / dd * RR; } }
       const pulse = r >= 4 ? 1 + 0.25 * Math.sin(now * (3 + r)) : 1, s = sz * pulse;
       if (r >= 3) { g.globalAlpha = 0.35; g.fillStyle = R.color; g.fillRect(x - s, y - s, s * 2, s * 2); g.globalAlpha = 1; }
       g.fillStyle = '#000'; g.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
@@ -169,7 +170,7 @@
     g.drawImage(UI.mini, tx - half, ty - half, half * 2, half * 2, 0, 0, c.width, c.height);
     miniDrops(g, c, tx, ty, 2, false);
     g.fillStyle = '#fff'; g.fillRect(c.width / 2 - 2, c.height / 2 - 2, 4, 4);
-    if (G.boss) { const bx = (G.boss.x / 16 - tx) * 2 + c.width / 2, by = (G.boss.y / 16 - ty) * 2 + c.height / 2; g.fillStyle = '#f33'; g.fillRect(OW.clamp(bx, 2, c.width - 5), OW.clamp(by, 2, c.height - 5), 4, 4); }
+    if (G.boss) { const bx = (G.boss.x / 16 - tx) * 2 + c.width / 2, by = (G.boss.y / 16 - ty) * 2 + c.height / 2; { const ddx = bx - c.width / 2, ddy = by - c.height / 2, dd = Math.hypot(ddx, ddy) || 1, RR = c.width / 2 - 6, k = dd > RR ? RR / dd : 1; g.fillStyle = '#f33'; g.fillRect(c.width / 2 + ddx * k - 2, c.height / 2 + ddy * k - 2, 4, 4); } }
     txt('biome', w.biomeAt(p.x, p.y).name);
   };
   UI.reveal = () => {

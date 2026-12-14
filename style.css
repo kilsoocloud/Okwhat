@@ -121,3 +121,49 @@ body.touch #abil{bottom:.5%}body.touch .ab{font-size:.7em}
 #xpfeed{display:flex;flex-direction:column;align-items:flex-start;gap:0;pointer-events:none;min-height:0}
 #xpfeed .xf{font-size:.62em;line-height:1.15;color:#70d8ff;text-shadow:0 1px 2px #000;opacity:.95;animation:xpf 1.7s ease-out forwards}#xpfeed .xf.big{color:#ffd040}
 @keyframes xpf{0%{opacity:0;transform:translateY(-2px)}10%{opacity:1;transform:none}70%{opacity:.9}100%{opacity:0}}
+/* ================= GOTHIC THEME ================= */
+:root{--panel:#120d13;--edge:#5a4a2e;--gold:#c9a24a;--blood:#8a1c24;--iron:#0d0a0c;--dim:#8f849a}
+h1,h3,.lvl,#time,#bname,#biome,.btn,.card h2{font-family:'Pirata One','VT323',serif;font-weight:normal}
+h1{letter-spacing:.14em;text-shadow:0 0 14px #8a1c2488,0 2px 0 #000;color:#d8b45a}
+#game{filter:saturate(.72) contrast(1.06)}
+.card{background:linear-gradient(#17101a,#0d080e);border:4px double #6a5630;border-radius:2px;box-shadow:0 0 0 1px #000,0 0 50px #000,inset 0 0 40px #000a}
+.btn{background:linear-gradient(#3a1418,#1a0a0d);border:2px solid #8a7440;color:#e0c070;letter-spacing:.05em;box-shadow:inset 0 0 0 1px #000,0 0 8px #000}.btn:hover{background:linear-gradient(#8a1c24,#4a0e14);color:#fff}
+.col{border:3px double #5a4a2e;border-radius:2px;box-shadow:inset 0 0 20px #0008}.slot{border:2px solid #3a3020;background:#08060a}.race{border:3px double #5a4a2e;background:#0c080e}.race:hover{border-color:var(--gold);background:#1a0e16}
+#screen{background:radial-gradient(ellipse at center,#22101aee,#040206f7)}
+/* HUD bars: half size, iron frames, glyph icons */
+#bars{width:13.5%;top:1.2%;left:1%;padding:.35em .45em .3em;background:linear-gradient(90deg,#0b070cdd,#0b070c55);border-left:2px solid #8a7440;border-radius:0 0 .3em 0}
+#bars:after{content:'';display:block;height:2px;margin-top:.3em;background:linear-gradient(90deg,#c9a24a,#8a1c24 60%,transparent)}
+.lvl{font-size:.95em;color:#e0c070;letter-spacing:.06em}.lvl #pts{font-family:'VT323',monospace;font-size:.8em}
+.bar{height:.62em;margin:.14em 0;background:#0a0709;border:1px solid #8a7440;box-shadow:0 0 0 1px #000,0 0 0 2px #2a2216;border-radius:1px;overflow:hidden}
+.bar:before{content:attr(data-i);position:absolute;left:.15em;top:50%;transform:translateY(-52%);z-index:2;font-size:.55em;color:#f2e3b0;text-shadow:0 0 2px #000,0 0 3px #000;pointer-events:none}
+.bar b{font-size:.5em;line-height:1.28em;padding-left:1.6em;letter-spacing:.03em;text-align:center}
+.bar i{background-image:linear-gradient(rgba(255,255,255,.18),transparent 55%,rgba(0,0,0,.25))!important}
+.bar.hp i{background-color:#a01c24}.bar.mp i{background-color:#2c52b0}.bar.fa i{background-color:#b89a38}.bar.st i{background-color:#2e8a34}.bar.xp i{background-color:#7a3ac0}
+.xp{height:.42em}.xp b{display:none}.xp:before{font-size:.4em}
+#buffs span{background:#140d14e0;border:1px solid #8a7440;border-radius:1px;font-size:.62em}
+#xpfeed .xf{font-size:.5em}
+#clock{padding:.1em 1.6em .15em;background:radial-gradient(ellipse at center,#0c070dcc,transparent 72%)}
+#time{color:#e8d49a;letter-spacing:.12em;text-shadow:0 0 8px #8a1c24,1px 1px #000}
+#clock:before,#clock:after{content:'';position:absolute;top:1.15em;width:2.4em;height:1px;background:linear-gradient(90deg,transparent,#c9a24a)}
+#clock:before{left:-.4em}#clock:after{right:-.4em;transform:scaleX(-1)}
+#next{color:#a89a78}
+#boss .bar{height:.9em}#boss .bar:before{display:none}
+/* minimap: circle with ornate ring */
+#side{text-align:center}
+#miniwrap{position:relative;width:8em;height:8em;margin:0 auto .25em;margin-left:auto}
+#mini{width:100%;height:100%;border-radius:50%;border:3px solid #8a7440;box-shadow:0 0 0 2px #0a0709,0 0 0 4px #4a3c22,0 0 0 5px #000,0 0 18px #000,inset 0 0 14px #000;background:#000}
+.mk{position:absolute;font-style:normal;color:#c9a24a;font-size:.8em;line-height:1;text-shadow:0 0 3px #000,0 0 6px #8a1c24;pointer-events:none;transform:translate(-50%,-50%)}
+.mk.n{left:50%;top:-.35em}.mk.s{left:50%;top:calc(100% + .35em)}.mk.e{left:calc(100% + .35em);top:50%}.mk.w{left:-.35em;top:50%}
+#biome{color:#b8a880;letter-spacing:.05em}
+/* ability plaques */
+.ab{background:linear-gradient(#1c1220,#0e0910);border:2px solid #8a7440;border-radius:2px;box-shadow:0 0 0 1px #000,0 2px 8px #000c,inset 0 0 8px #000;color:#e8dcc0;position:relative}
+.ab:before{content:'◆';position:absolute;left:50%;top:-.62em;transform:translateX(-50%);font-size:.55em;color:#c9a24a;text-shadow:0 0 3px #000,0 0 5px #8a1c24}
+.race .ab:before{display:none}.race .ab{background:none;box-shadow:none;border:none}
+.ab kbd{background:#2a1418;border:1px solid #8a7440;border-radius:1px;color:#e0c070}.ab.on{border-color:#d84a30}
+#abil{bottom:1.8%}
+#abil:before,#abil:after{content:'';align-self:center;flex:1;min-width:1.5em;height:1px;background:linear-gradient(90deg,transparent,#8a7440)}#abil:after{transform:scaleX(-1)}
+#abil .ai{background:#0a0709;border:1px solid #8a7440;border-radius:2px}
+#abil .ai kbd{border-radius:1px}
+kbd{background:#2a1418;border-color:#6a5630}
+#bars{width:16.5%}.bar b{font-size:.46em;padding-left:1.5em;padding-right:.2em;letter-spacing:0}
+#hud{isolation:isolate;z-index:0}
