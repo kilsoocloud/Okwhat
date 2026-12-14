@@ -152,10 +152,22 @@
           const wx = ox + (i + 0.5) * S, wy = oy + (j + 0.5) * S;
           const t0 = tl(Math.floor(wx / T), Math.floor(wy / T)); let t = t0;
           if (!crisp(t0)) { const t1 = tl(Math.floor((wx + (nW.v(wx / 14, wy / 14) - 0.5) * 7) / T), Math.floor((wy + (nW.v(wx / 14 + 50, wy / 14 + 50) - 0.5) * 7) / T)); if (!crisp(t1)) t = t1; }
-          const rgb = RGB[t === -1 ? TL.GRASS : t === TL.WALL ? TL.RUIN : t], water = t === TL.DEEP || t === TL.SHALLOW || t === TL.ICE;
-          const m = nG.fbm(wx / 22, wy / 22, 3), f = nG.v(wx / 4 + 90, wy / 4 + 90), gr = hr(i + ccx * 4096, j + ccy * 4096, 7);
-          let a = rgb[0], b2 = m > 0.5 ? rgb[1] : rgb[2], k = Math.min(1, Math.abs(m - 0.5) * (water ? 1.4 : 2.2)) * 0.85, br = 1 + (f - 0.5) * 0.2 + (gr - 0.5) * 0.07;
-          const r = Math.max(0, Math.min(255, (a[0] + (b2[0] - a[0]) * k) * br)), gg = Math.max(0, Math.min(255, (a[1] + (b2[1] - a[1]) * k) * br)), bl = Math.max(0, Math.min(255, (a[2] + (b2[2] - a[2]) * k) * br));
+          const m = nG.fbm(wx / 22, wy / 22, 3), f = nG.v(wx / 4 + 90, wy / 4 + 90), gr = hr(i + ccx * 4096, j + ccy * 4096, 7), br = 1 + (f - 0.5) * 0.2 + (gr - 0.5) * 0.07;
+          const cf = (tt) => { const rgb = RGB[tt === -1 ? TL.GRASS : tt === TL.WALL ? TL.RUIN : tt], water = tt === TL.DEEP || tt === TL.SHALLOW || tt === TL.ICE, a = rgb[0], b2 = m > 0.5 ? rgb[1] : rgb[2], k = Math.min(1, Math.abs(m - 0.5) * (water ? 1.4 : 2.2)) * 0.85; return [(a[0] + (b2[0] - a[0]) * k), (a[1] + (b2[1] - a[1]) * k), (a[2] + (b2[2] - a[2]) * k)]; };
+          let c = null;
+          if (t0 !== TL.WALL && t0 !== TL.RUIN && t0 !== TL.BRIDGE) { // smooth road edges: bilinear road field + soft threshold
+            const fx = wx / T - 0.5, fy = wy / T - 0.5, ix = Math.floor(fx), iy = Math.floor(fy), ux = fx - ix, uy = fy - iy;
+            const q = (xx, yy) => (tl(xx, yy) === TL.ROAD ? 1 : 0), fld = q(ix, iy) * (1 - ux) * (1 - uy) + q(ix + 1, iy) * ux * (1 - uy) + q(ix, iy + 1) * (1 - ux) * uy + q(ix + 1, iy + 1) * ux * uy;
+            if (fld > 0.02 && fld < 0.98 || t0 === TL.ROAD) {
+              let nr = t !== TL.ROAD && !crisp(t) ? t : (t0 !== TL.ROAD ? t0 : -1);
+              if (nr === -1) { nr = TL.GRASS; for (let dy = -1; dy <= 1 && nr === TL.GRASS; dy++) for (let dx = -1; dx <= 1; dx++) { const tt = tl(Math.floor(wx / T) + dx, Math.floor(wy / T) + dy); if (tt >= 0 && tt !== TL.ROAD && !crisp(tt) && tt !== TL.DEEP) { nr = tt; break; } } }
+              const wob = (nW.v(wx / 9 + 200, wy / 9 + 200) - 0.5) * 0.14, e = (fld - 0.5 - wob) / 0.09, al = e <= -1 ? 0 : e >= 1 ? 1 : (e + 1) / 2, sm = al * al * (3 - 2 * al);
+              const cr = cf(TL.ROAD), cn = cf(nr), rim = 1 - 0.14 * Math.max(0, 1 - Math.abs(al - 0.5) * 3);
+              c = [(cn[0] + (cr[0] - cn[0]) * sm) * rim, (cn[1] + (cr[1] - cn[1]) * sm) * rim, (cn[2] + (cr[2] - cn[2]) * sm) * rim];
+            }
+          }
+          if (!c) c = cf(t);
+          const r = Math.max(0, Math.min(255, c[0] * br)), gg = Math.max(0, Math.min(255, c[1] * br)), bl = Math.max(0, Math.min(255, c[2] * br));
           d32[j * N + i] = (255 << 24) | (bl << 16) | (gg << 8) | r;
         }
         const tmp = document.createElement('canvas'); tmp.width = tmp.height = N; tmp.getContext('2d').putImageData(img, 0, 0);
