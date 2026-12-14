@@ -94,8 +94,8 @@
     const xp = e.xp * S.xpMult * roll;
     OW.addXp(xp); OW.sfx('kill');
     if (S.killheal) p.hp = Math.min(S.maxHp, p.hp + S.maxHp * S.killheal);
-    OW.floater(e.x, e.y - 14, '+' + OW.fmt(xp) + ' xp', roll > 1 ? '#ffd040' : '#70d8ff', roll > 1);
-    if (roll > 1) { OW.floater(e.x, e.y - 24, `x${roll} XP!`, roll === 25 ? '#ff60ff' : '#ffd040', true); OW.burst(e.x, e.y, 14, '#ffd040'); }
+    OW.xpFeed && OW.xpFeed(xp, roll);
+    if (roll > 1) OW.burst(e.x, e.y, 14, '#ffd040');
     const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 5 : 1;
     const items = OW.lootRolls(rolls, G.danger, S.luck);
     for (const it of items) OW.addDrop(it, e.x, e.y, e.boss ? 300 : 90);

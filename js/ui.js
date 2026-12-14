@@ -14,6 +14,13 @@
   let hintT = 0;
   OW.hint = (text) => { const h = $('#hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => (h.style.opacity = 0), 1600); };
 
+  // XP gain feed under the XP bar (kills within 0.7s merge into one line)
+  OW.xpFeed = (amt, mult) => {
+    const box = document.getElementById('xpfeed'); if (!box) return; const now = performance.now(), last = box.lastChild;
+    if (last && now - last._t < 700 && (last._m > 1) === (mult > 1)) { last._a += amt; last._t = now; last._m = Math.max(last._m, mult); last.textContent = '+' + OW.fmt(last._a) + ' xp' + (last._m > 1 ? ' x' + last._m : ''); last.style.animation = 'none'; void last.offsetWidth; last.style.animation = ''; return; }
+    const d = document.createElement('div'); d._a = amt; d._t = now; d._m = mult; d.className = mult > 1 ? 'xf big' : 'xf'; d.textContent = '+' + OW.fmt(amt) + ' xp' + (mult > 1 ? ' x' + mult : '');
+    box.appendChild(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 1700);
+  };
   UI.init = () => {
     $('#hud').innerHTML = `
     <div id="bars">
@@ -22,7 +29,7 @@
       <div class="bar mp"><i id="b-mp"></i><b id="t-mp"></b></div>
       <div class="bar fa"><i id="b-fa"></i><b id="t-fa"></b></div>
       <div class="bar st"><i id="b-st"></i><b id="t-st"></b></div>
-      <div class="bar xp"><i id="b-xp"></i><b id="t-xp"></b></div>
+      <div class="bar xp"><i id="b-xp"></i><b id="t-xp"></b></div><div id="xpfeed"></div>
       <div id="buffs"></div>
     </div>
     <div id="clock"><div id="time">0:00</div><div id="next"></div></div>
