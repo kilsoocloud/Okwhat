@@ -174,5 +174,5 @@ kbd{background:#2a1418;border-color:#6a5630}
 @keyframes twk{0%,100%{filter:brightness(.8)}50%{filter:brightness(1.8)}}
 .card.intro{padding:.6em 1.2em}.card.intro h1{font-size:clamp(1.4em,5vh,2.4em);margin:0}.card.intro h2{font-size:clamp(.7em,2.2vh,1em);margin:.1em 0 .3em}
 .card.intro h3{font-size:clamp(.9em,3vh,1.3em);margin:.2em 0}.card.intro .two{gap:1.2em}
-.card.intro .keys{display:grid;grid-template-columns:1fr 1fr;gap:.15em .8em;padding:0;margin:0;list-style:none}.card.intro .keys li,.card.intro .tips li{font-size:clamp(.65em,2vh,.9em);margin:0;line-height:1.35}
+.card.intro .keys{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:.15em .8em;padding:0;margin:0;list-style:none}.card.intro .keys li,.card.intro .tips li{font-size:clamp(.65em,2vh,.9em);margin:0;line-height:1.35}
 .card.intro .btn{margin-top:.5em;padding:.25em 1em}
