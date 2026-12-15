@@ -65,7 +65,7 @@
     else if (k === 'relic') { paint(g, MAT.gold, (p) => { p.moveTo(14, 4); p.lineTo(18, 4); p.lineTo(18, 12); p.lineTo(26, 12); p.lineTo(26, 16); p.lineTo(18, 16); p.lineTo(18, 28); p.lineTo(14, 28); p.lineTo(14, 16); p.lineTo(6, 16); p.lineTo(6, 12); p.lineTo(14, 12); p.closePath(); }); gem(g, 16, 14, 3, acc); }
   }
   // hand-made art: drop a PNG in assets/items/<kind>.png and list the kind here
-  OW.ITEM_ART = { mace: 'assets/items/mace.png', greatsword: 'assets/items/greatsword.png' };
+  OW.ITEM_ART = Object.fromEntries(['mace', 'greatsword', 'greataxe', 'scepter', 'shortsword', 'wand', 'staff', 'dagger'].map((k) => [k, 'assets/items/' + k + '.png']));
   OW.icon = (it) => {
     if (OW.ITEM_ART[it.kind] && it.wep) return OW.ITEM_ART[it.kind];
     const R = OW.RARITIES, rc = R[it.rar].color, top = it.stats.slice().sort((a, b) => b.v - a.v)[0], acc = (top && ACC[top.k]) || rc;
