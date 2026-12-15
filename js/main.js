@@ -245,8 +245,14 @@
       else if (e.cs === 'dash') { sx *= 1.18; sy *= 0.92; rot = face * 0.28; hop = 0; }
       if (e.ss > 0) { sy *= 1 + 0.16 * Math.min(1, (1 - e.ss) * 2); hop += 3 * Math.min(1, (1 - e.ss) * 2); }
       if (e.stun > 0) { rot += Math.sin(e.t * 30) * 0.08; }
-      const SC = e.boss ? 1.1 : 1.25, sw = s.width / 4 * SC, sh2 = s.height / 4 * SC;
-      g.save(); g.translate(x + ox, R2(y + sh2 / 2 - hop + bob + oy)); g.rotate(rot); g.scale(face * sx, sy); g.drawImage(s, -sw / 2, -sh2, sw, sh2); g.restore(); g.globalAlpha = 1;
+      const SC = e.boss ? 1.1 : 1.25, sheetId = OW.SHEETS[e.sprite] ? e.sprite : null;
+      if (sheetId) { // hand-made 8-direction sprite
+        const dirI = OW.dirIndex(Math.atan2(uy, ux)), anim = slash >= 0 ? 'attack' : amp > 0.15 ? 'walk' : 'idle', im = OW.sheetImg(sheetId, dirI, anim, e.t);
+        if (im) { const vv = OW.sheetVariant(im, v), W = (e.r * 3.2 + 4) * (e.boss ? 1.25 : 1) * (e.elite ? 1.1 : 1), pad = vv.width > im.naturalWidth ? (vv.width - im.naturalWidth) / 2 * (W / im.naturalWidth) : 0;
+          g.save(); g.translate(x + ox, R2(y + e.r * 0.9 - hop + bob + oy)); g.rotate(rot * 0.5); g.scale(sx, sy); g.drawImage(vv, -W / 2 - pad, -W + 2 - pad, W + pad * 2, W + pad * 2); g.restore(); g.globalAlpha = 1; }
+      } else {
+      const sw = s.width / 4 * SC, sh2 = s.height / 4 * SC;
+      g.save(); g.translate(x + ox, R2(y + sh2 / 2 - hop + bob + oy)); g.rotate(rot); g.scale(face * sx, sy); g.drawImage(s, -sw / 2, -sh2, sw, sh2); g.restore(); g.globalAlpha = 1; }
       if (slash >= 0 && slash > 0.1) { const a = Math.atan2(uy, ux); g.strokeStyle = 'rgba(255,240,220,' + (0.75 * (1 - slash)) + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(x + ux * (e.r + 2), y + uy * (e.r + 2) - 2, 7, a - 1.0 + slash * 0.8, a + 0.2 + slash * 0.8); g.stroke(); }
       if (muzzle >= 0) { g.fillStyle = 'rgba(255,230,160,' + (0.6 * (1 - muzzle)) + ')'; g.beginPath(); g.arc(x + ux * (e.r + 2), y + uy * (e.r + 2) - 2, 3.5 * (1 - muzzle * 0.5), 0, OW.TAU); g.fill(); }
       if (e.boss && e.shield > 0) { g.strokeStyle = '#88aaff'; g.globalAlpha = 0.6 + 0.3 * Math.sin(t * 6); g.lineWidth = 2; g.beginPath(); g.arc(x, y, e.r * 1.5, 0, OW.TAU); g.stroke(); g.globalAlpha = 1; }
@@ -300,7 +306,10 @@
       g.save(); g.globalAlpha = 0.95; g.translate(x, cyy - Math.sin(k * Math.PI) * 3); g.rotate(k * OW.TAU * d); g.scale(0.85 + 0.1 * Math.sin(k * Math.PI), 0.85); g.imageSmoothingEnabled = true; g.drawImage(body, -w2 / 2, -h2 / 2 - 1, w2, h2); g.imageSmoothingEnabled = false; g.restore();
       if (Math.random() < 0.7) OW.burst(p.x - p.rollDx * 4, p.y + 5, 1, '#8a7a60');
     } else {
-      g.save(); g.translate(x, R2(top)); if (dir === 'w') g.scale(-1, 1);
+      // body animation (code-driven): walk lean + squash, breathing, attack lunge, hit recoil
+      const wk = p.moving ? t * 12 : 0, swA = p.swing && p.swing.t0 ? 1 - p.swing.t / p.swing.t0 : -1, lunge = swA >= 0 ? Math.sin(swA * Math.PI) : 0, hit = p.hitFlash > 0 ? Math.min(1, p.hitFlash * 6) : 0;
+      const bx = Math.cos(p.aim) * (lunge * 2.2 - hit * 1.4), by = Math.sin(p.aim) * (lunge * 1.6 - hit * 1.0), br = p.moving ? 0 : Math.sin(t * 2.2) * 0.012, fl = dir === 'w' ? -1 : 1;
+      g.save(); g.translate(x + bx, R2(top + by + 16)); g.rotate((p.moving ? Math.sin(wk) * 0.05 : 0) + fl * (lunge * 0.09 - hit * 0.06)); g.scale(fl * (1 + lunge * 0.06 - (p.moving ? Math.abs(Math.sin(wk)) * 0.025 : 0)), 1 - lunge * 0.07 + br + (p.moving ? Math.abs(Math.sin(wk)) * 0.025 : 0)); g.translate(0, -16);
       const pv = OW.handPivot(p.race, dir), flip = dir === 'w', loc = (a) => (flip ? Math.PI - a : a), main = e.main, off = e.off;
       const idle = main && OW.WEAPONS[main.kind].cls === 'melee' ? p.aim - 0.55 : p.aim;
       const sw = p.swing, melee = (it) => it && it.wep && OW.WEAPONS[it.kind].cls === 'melee';
