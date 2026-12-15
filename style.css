@@ -172,3 +172,7 @@ kbd{background:#2a1418;border-color:#6a5630}
 .slot .sh{position:absolute;left:8%;top:8%;width:84%;height:84%;pointer-events:none;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;opacity:var(--so);mix-blend-mode:screen;background:linear-gradient(115deg,transparent 42%,var(--sc) 50%,transparent 58%),radial-gradient(circle at 25% 30%,#fff 0,transparent 8%),radial-gradient(circle at 72% 62%,var(--sc) 0,transparent 9%);background-size:300% 100%,100% 100%,100% 100%;background-repeat:no-repeat;animation:shn var(--sd) linear var(--sl) infinite,twk calc(var(--sd) * .6) ease-in-out var(--sl) infinite}
 @keyframes shn{from{background-position:160% 0,0 0,0 0}to{background-position:-60% 0,0 0,0 0}}
 @keyframes twk{0%,100%{filter:brightness(.8)}50%{filter:brightness(1.8)}}
+.card.intro{padding:.6em 1.2em}.card.intro h1{font-size:clamp(1.4em,5vh,2.4em);margin:0}.card.intro h2{font-size:clamp(.7em,2.2vh,1em);margin:.1em 0 .3em}
+.card.intro h3{font-size:clamp(.9em,3vh,1.3em);margin:.2em 0}.card.intro .two{gap:1.2em}
+.card.intro .keys{display:grid;grid-template-columns:1fr 1fr;gap:.15em .8em;padding:0;margin:0;list-style:none}.card.intro .keys li,.card.intro .tips li{font-size:clamp(.65em,2vh,.9em);margin:0;line-height:1.35}
+.card.intro .btn{margin-top:.5em;padding:.25em 1em}
