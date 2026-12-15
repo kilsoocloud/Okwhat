@@ -296,8 +296,8 @@
     if (hi >= 4 && G.parts.length < 380 && Math.random() < 0.05 + 0.03 * (hi - 4)) { const it = [e.helm, e.chest, e.main, e.amulet, e.boots].filter((q) => q && q.rar >= 4); const src = it.length ? it[Math.floor(Math.random() * it.length)] : null; G.parts.push({ x: p.x + OW.rand(-7, 7), y: p.y + OW.rand(-12, 5), vx: OW.rand(-4, 4), vy: OW.rand(-14, -6), t: 0.7, col: src ? (OW.RARITIES[src.rar].anim ? `hsl(${(t * 200) % 360},100%,70%)` : OW.RARITIES[src.rar].color) : '#fff' }); }
     if (p.roll > 0) {
       const k = 1 - p.roll / 0.3, d = p.rollDx < 0 ? -1 : 1, w2 = 20, h2 = 16, cyy = y + 2;
-      for (let i = 3; i >= 1; i--) { const kk = Math.max(0, k - i * 0.09); g.save(); g.globalAlpha = 0.16; g.translate(x - p.rollDx * i * 9, cyy - p.rollDy * i * 9); g.rotate(kk * OW.TAU * d); g.scale(0.85, 0.85); g.drawImage(body, -w2 / 2, -h2 / 2 - 1, w2, h2); g.restore(); }
-      g.save(); g.globalAlpha = 0.95; g.translate(x, cyy - Math.sin(k * Math.PI) * 3); g.rotate(k * OW.TAU * d); g.scale(0.85 + 0.1 * Math.sin(k * Math.PI), 0.85); g.drawImage(body, -w2 / 2, -h2 / 2 - 1, w2, h2); g.restore();
+      for (let i = 3; i >= 1; i--) { const kk = Math.max(0, k - i * 0.09); g.save(); g.globalAlpha = 0.16; g.translate(x - p.rollDx * i * 9, cyy - p.rollDy * i * 9); g.rotate(kk * OW.TAU * d); g.scale(0.85, 0.85); g.imageSmoothingEnabled = true; g.drawImage(body, -w2 / 2, -h2 / 2 - 1, w2, h2); g.imageSmoothingEnabled = false; g.restore(); }
+      g.save(); g.globalAlpha = 0.95; g.translate(x, cyy - Math.sin(k * Math.PI) * 3); g.rotate(k * OW.TAU * d); g.scale(0.85 + 0.1 * Math.sin(k * Math.PI), 0.85); g.imageSmoothingEnabled = true; g.drawImage(body, -w2 / 2, -h2 / 2 - 1, w2, h2); g.imageSmoothingEnabled = false; g.restore();
       if (Math.random() < 0.7) OW.burst(p.x - p.rollDx * 4, p.y + 5, 1, '#8a7a60');
     } else {
       g.save(); g.translate(x, R2(top)); if (dir === 'w') g.scale(-1, 1);
@@ -311,7 +311,7 @@
       const drawOff = () => { if (!off) return; if (off.wep) drawWeapon(off, offX, pv.y, loc(melee(off) && sw ? oa : p.aim + 0.4), gl(off), t); else { const o = OW.offSprite(off); g.save(); if (gl(off)) { g.shadowColor = gl(off); g.shadowBlur = 8; } g.drawImage(o, offX - 4 - (dir === 'e' || dir === 'w' ? 2 : 0), pv.y - 2, 8, 10); g.restore(); } };
       if (dir === 'e' || dir === 'w' || dir === 'n') drawOff();
       if (dir === 'n' && main) drawWeapon(main, pv.x, pv.y, loc(ma), gl(main), t);
-      g.drawImage(body, -10, 0, 20, 16);
+      g.imageSmoothingEnabled = true; g.drawImage(body, -10, 0, 20, 16); g.imageSmoothingEnabled = false;
       if (dir === 's') drawOff();
       if (dir !== 'n' && main) drawWeapon(main, pv.x, pv.y, loc(ma), gl(main), t);
       g.restore();

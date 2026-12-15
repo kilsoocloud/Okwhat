@@ -175,7 +175,7 @@
     const e = p.eq, key = p.race + '|' + dir + '|' + SLOTS.map((s) => (e[s] ? (e[s].atype || e[s].kind) + e[s].rar + '_' + ((e[s].id || 0) % 9) : '-')).join('.') + '|' + frame;
     let c = cache.get(key); if (c) return c;
     if (cache.size > 220) cache.clear();
-    c = OW.epx(body(p, dir === 'w' ? 'e' : dir, frame)); cache.set(key, c); return c; // 80x64 px = 20x16 world units
+    c = OW.epx(OW.epx(body(p, dir === 'w' ? 'e' : dir, frame))); cache.set(key, c); return c; // 80x64 px = 20x16 world units
   };
   // hand pivot (world units relative to sprite centre) per direction (before flip)
   OW.handPivot = (race, dir) => { const g = geo(race, dir === 'w' ? 'e' : dir), x = ((g.tx + g.bw + 1.5 + PAD) - 20) / 2, y = (19 + PAD) / 2; return dir === 'n' ? { x: -x, y } : dir === 's' ? { x, y } : { x: 1, y }; };
