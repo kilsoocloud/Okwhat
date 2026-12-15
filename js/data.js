@@ -54,7 +54,8 @@
     str: { l: 'Strength', b: 2 }, agi: { l: 'Agility', b: 2 }, tou: { l: 'Toughness', b: 2 }, luck: { l: 'Luck', b: 1.5 },
     wis: { l: 'Wisdom', b: 2 }, end: { l: 'Endurance', b: 2 }, faith: { l: 'Faith', b: 2 },
     dmg: { l: '% Damage', b: 2.5, pct: 1 }, mdmg: { l: '% Magic Damage', b: 3, pct: 1 }, ddmg: { l: '% Divine Damage', b: 3, pct: 1 },
-    crit: { l: '% Crit Chance', b: 1.2, pct: 1 }, critd: { l: '% Crit Damage', b: 6, pct: 1 }, as: { l: '% Attack Speed', b: 2, pct: 1 },
+    crit: { l: '% Crit Chance', b: 0.3, pct: 1 }, critd: { l: '% Crit Damage', b: 6, pct: 1 }, as: { l: '% Attack Speed', b: 0.4, pct: 1 },
+    cdr: { l: '% Cooldown Reduction', b: 0.3, pct: 1 }, status: { l: '% Status Damage', b: 1.2, pct: 1 }, lifesteal: { l: '% Lifesteal', b: 0.12, pct: 1 }, area: { l: '% Area', b: 0.6, pct: 1 },
     ms: { l: '% Move Speed', b: 1.2, pct: 1 }, hp: { l: 'Max Health', b: 12 }, mana: { l: 'Max Mana', b: 8 }, fmax: { l: 'Max Faith', b: 6 },
     hpr: { l: 'Health Regen/s', b: 0.35, dec: 1 }, xp: { l: '% Experience', b: 2, pct: 1 },
   };
@@ -62,10 +63,10 @@
 
   // Armor classes: cloth = least armor, best offense. plate = most armor, least offense.
   OW.ARMOR_TYPES = {
-    cloth: { name: 'Cloth', armor: 0.45, sm: 1.3, extra: 1, color: '#9a6ad0', pool: ['wis', 'faith', 'luck', 'mdmg', 'ddmg', 'dmg', 'mana', 'fmax', 'crit', 'xp', 'agi'] },
-    leather: { name: 'Leather', armor: 0.8, sm: 1.12, extra: 0, color: '#a0703a', pool: ['agi', 'end', 'luck', 'crit', 'critd', 'as', 'ms', 'dmg', 'str', 'hpr', 'xp'] },
-    mail: { name: 'Mail', armor: 1.3, sm: 0.95, extra: 0, color: '#7a8aa0', pool: ['str', 'tou', 'end', 'hp', 'hpr', 'dmg', 'as', 'crit', 'faith', 'wis'] },
-    plate: { name: 'Plate', armor: 2.0, sm: 0.72, extra: -1, color: '#b8c0c8', pool: ['tou', 'str', 'hp', 'hpr', 'end', 'faith'], msPen: 0.025 },
+    cloth: { name: 'Cloth', armor: 0.45, sm: 1.3, extra: 1, color: '#9a6ad0', pool: ['wis', 'faith', 'luck', 'mdmg', 'ddmg', 'mana', 'fmax', 'crit', 'xp', 'agi', 'cdr', 'status', 'area'] },
+    leather: { name: 'Leather', armor: 0.8, sm: 1.12, extra: 0, color: '#a0703a', pool: ['agi', 'end', 'luck', 'crit', 'as', 'ms', 'str', 'xp', 'cdr', 'lifesteal', 'area'] },
+    mail: { name: 'Mail', armor: 1.3, sm: 0.95, extra: 0, color: '#7a8aa0', pool: ['str', 'tou', 'end', 'as', 'crit', 'faith', 'wis', 'lifesteal', 'status'] },
+    plate: { name: 'Plate', armor: 2.0, sm: 0.72, extra: -1, color: '#b8c0c8', pool: ['tou', 'str', 'end', 'faith', 'lifesteal', 'cdr'], msPen: 0.025 },
   };
   OW.SLOTS = ['helm', 'shoulder', 'chest', 'pants', 'boots', 'amulet', 'main', 'off', 'ring', 'ring', 'ring', 'ring', 'artifact'];
   OW.SLOT_NAMES = { helm: 'Helm', shoulder: 'Shoulders', chest: 'Chest', pants: 'Pants', boots: 'Boots', amulet: 'Amulet', main: 'Main Hand', off: 'Off Hand', ring: 'Ring', artifact: 'Artifact' };
@@ -122,7 +123,12 @@
     { id: 'frostaura', name: 'Frost Aura', tag: 'a', k: 'frostAura', b: 0.25, d: (v) => `Enemies within range are slowed by ${p(v)}` },
     { id: 'fireaura', name: 'Blazing Aura', tag: 'a', k: 'fireAura', b: 1, d: (v) => `Burn nearby enemies every second for ${p(Math.min(v, 0.2))} of your max health` },
     { id: 'bulwark', name: 'Bulwark', tag: 'a', k: 'dr', b: 0.10, d: (v) => `Take ${p(v)} less damage` },
-    { id: 'thorns', name: 'Thornmail', tag: 'a', k: 'thorns', b: 0.25, d: (v) => `Reflect ${p(v)} of damage taken to the attacker` },
+    { id: 'thorns', name: 'Thornmail', tag: 'a', old: 1, k: 'thorns', b: 0.25, d: (v) => `Reflect ${p(v)} of damage taken to the attacker` },
+    { id: 'thornx2', name: 'Barbed Plating', tag: 'a', k: 'thornx2', b: 1, d: () => `Thornmail damage doubled (does not stack)` },
+    { id: 'plague', name: 'Plaguebringer', tag: 'a', only: 'platechest', k: 'plague', b: 1, d: () => `Thornmail poisons attackers` },
+    { id: 'twice', name: 'Relentless', tag: 'w', k: 'twice', b: 0.3, d: (v) => `Hitting the same enemy twice in a row adds ${p(v)} of the first hit's damage` },
+    { id: 'might', name: 'Might', tag: 'wja', k: 'might', b: 1, d: (v) => `+${p(v)} damage` },
+    { id: 'brutality', name: 'Brutality', tag: 'wj', k: 'critd', b: 1.6, d: (v) => `+${p(v)} critical damage` },
     { id: 'phantom', name: 'Phantom Step', tag: 'a', k: 'dodge', b: 0.08, d: (v) => `${p(v)} chance to evade an attack` },
     { id: 'wind', name: 'Second Wind', tag: 'a', k: 'wind', b: 1, d: () => `Survive a lethal blow once every 5 minutes (heal to 35%)` },
     { id: 'regrowth', name: 'Regrowth', tag: 'aj', k: 'regen', b: 0.012, d: (v) => `Regenerate ${(v * 100).toFixed(1)}% max health per second` },

@@ -13,7 +13,7 @@
     const p = (G.player = OW.newPlayer(race)); p.x = G.world.spawn.x; p.y = G.world.spawn.y;
     if (save) { // restore a saved run
       const sp = save.player; Object.assign(p, sp, { cd: Object.assign(p.cd, sp.cd), S: null }); OW.recalc(p); p.invuln = 2; p.roll = 0; p.swing = null; p.pull = null;
-      Object.assign(G, save.g); G.world.props.forEach((pr, i) => { const s = save.props[i]; if (s && typeof s === 'object') Object.assign(pr, { used: !!s.u, gone: !!s.g, x: s.x, y: s.y, tier: s.tier, openT: s.o, rt: s.rt }); else if (s) pr.used = true; });
+      Object.assign(G, save.g); G.world.props.forEach((pr, i) => { const s = save.props[i]; if (s && typeof s === 'object') Object.assign(pr, { used: !!s.u, gone: !!s.g, x: s.x, y: s.y, tier: s.tier, openT: s.o, rt: s.rt, uses: s.n || 0 }); else if (s) pr.used = true; });
     }
     UI.initMap(); UI.hideScreen();
     if (save && save.map) { const im = new Image(); im.onload = () => { UI.miniCtx.clearRect(0, 0, UI.mini.width, UI.mini.height); UI.miniCtx.drawImage(im, 0, 0); }; im.src = save.map; } $('#hud').className = ''; $('#inv').className = 'hidden'; $('#mapwrap').className = 'hidden';
@@ -61,10 +61,11 @@
     for (const pr of G.world.props) { if (pr.used || pr.gone) continue; const d = OW.dist(pr.x, pr.y, p.x, p.y); if (d < bd) { bd = d; best = pr; } }
     return best;
   }
-  const PROMPT = { chest: 'Open Chest', shrine: 'Pray at Shrine', altar: 'Touch the Altar', secret: 'Investigate', spring: 'Drink from Spring' };
+  const PROMPT = { chest: 'Open Chest', shrine: 'Pray at Shrine', anvil: 'Use Anvil', altar: 'Touch the Altar', secret: 'Investigate', spring: 'Drink from Spring' };
   OW.interact = interact;
   function interact() {
     const G = OW.G, p = G.player, pr = nearProp(); if (!pr) return;
+    if (pr.t === 'anvil') { G.state = 'inv'; OW.UI.anvil = pr; OW.UI.openInv('anvil'); OW.sfx('shrine'); return; }
     pr.used = true; const L = G.danger, S = p.S; OW.sfx(pr.t === 'chest' ? 'chest' : 'shrine');
     if (pr.t === 'chest') {
       const rolls = [10, 25, 60][pr.tier]; const items = OW.lootRolls(rolls, L, S.luck);
@@ -99,6 +100,7 @@
     OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt); OW.updateFires(dt);
     // opened chests vanish after a few seconds and respawn somewhere else later
     for (const pr of G.world.props) {
+      if (pr.t === 'anvil') { if (pr.uses >= 2 && !pr.gone) { pr.gone = true; pr.rt = G.time + OW.rand(30, 60); } else if (pr.gone && G.time >= pr.rt) { const q = G.world.randomLandPos(p.x, p.y, 200); if (q) { pr.x = q.x; pr.y = q.y; pr.uses = 0; pr.gone = false; } else pr.rt += 10; } continue; }
       if (pr.t !== 'chest' || !pr.used) continue;
       if (!pr.gone) { pr.openT = (pr.openT || 0) + dt; if (pr.openT >= 4) { pr.gone = true; pr.rt = G.time + OW.rand(45, 120); } }
       else if (G.time >= pr.rt) {
@@ -135,7 +137,9 @@
   function drawProp(pr, x, y, p) {
     const t = performance.now() / 1000;
     if (pr.t !== 'secret' && pr.t !== 'spring') shadow(x, y + (pr.t === 'chest' ? 5 : 6), 8, 3, 0.4);
-    if (pr.t === 'chest') {
+    if (pr.t === 'anvil') {
+      g.fillStyle = '#15121a'; g.fillRect(x - 7, y - 1, 14, 7); g.fillStyle = '#3a3a46'; g.fillRect(x - 6, y - 3, 12, 3); g.fillStyle = '#5a5a6a'; g.fillRect(x - 8, y - 6, 16, 3); g.fillRect(x - 10, y - 5, 3, 2); g.fillStyle = '#8a8a9a'; g.fillRect(x - 8, y - 6, 16, 1); g.fillStyle = '#ff9a40'; g.globalAlpha = 0.35 + 0.3 * Math.sin(t * 3); g.fillRect(x - 3, y - 7, 6, 1); g.globalAlpha = 1;
+    } else if (pr.t === 'chest') {
       const c = ['#7a5230', '#8a909c', '#d8b030'][pr.tier], d = pr.used ? Math.max(0.05, Math.min(0.5, (4 - (pr.openT || 0)) * 0.5)) : 1; g.globalAlpha = d;
       g.fillStyle = '#1a1210'; g.fillRect(x - 6, y - 5, 12, 10); g.fillStyle = c; g.fillRect(x - 5, y - 4, 10, 8); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 5, y, 10, 1); g.fillStyle = '#e8d070'; g.fillRect(x - 1, y - 1, 2, 3);
       if (pr.used) { g.fillStyle = '#000'; g.fillRect(x - 5, y - 4, 10, 2); } g.globalAlpha = 1;

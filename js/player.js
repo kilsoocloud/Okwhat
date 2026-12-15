@@ -69,7 +69,7 @@
     // Orc passive: per 1% of health missing below 70% -> +0.2% lifesteal, +2% attack speed, +5% stamina regen (caps 5% / 50% / 200%)
     S.orcLs = 0;
     if (p.race === 'orc') { const miss = Math.max(0, 70 - (p.hp / Math.max(1, S.maxHp)) * 100); S.orcLs = Math.min(5, 0.2 * miss) / 100; S.aps += Math.min(50, 2 * miss) / 100; S.stamRegen *= 1 + Math.min(200, 5 * miss) / 100; S.orcMiss = miss; }
-    S.dmgPct = (gear.dmg || 0) / 100 + (bf.dmg || 0) + p.perm.dmgPct;
+    S.dmgPct = (gear.dmg || 0) / 100 + (fx.might || 0) + (bf.dmg || 0) + p.perm.dmgPct;
     S.magicPct = (gear.mdmg || 0) / 100 + (fx.arcana || 0) + (bf.arcana || 0) + (p.race === 'elf' ? Math.max(0, elfPct - 50) * 0.005 : 0);
     S.divinePct = (gear.ddmg || 0) / 100 + (fx.arcana || 0) + (bf.arcana || 0);
     S.elfPct = elfPct;

@@ -221,11 +221,14 @@
       <div class="col"><h3>Inventory ${used}/${OW.INV_SIZE} <button class="sm" id="sort">Sort</button> <button class="sm" id="adis">Auto-discard: ${ad}</button> <button class="sm tonly" id="fmode">${UI.forgeMode ? 'Forge: ON' : 'Forge: off'}</button></h3><div class="grid">${inv}</div>
         <h3>Absolute Forge</h3><div class="forge">${fs(0)}<span>+</span>${fs(1)}<button class="sm" id="forge">Forge</button></div>
         <p class="dim">Shift+click two Mythic Legendary items (same slot) to forge an Absolute item. Click: equip · Right-click: discard.</p></div></div>`;
+    const as = (i) => slotHtml(UI.forge[i], `data-forge="${i}"`, 'Item');
+    const uses = UI.anvil ? 2 - (UI.anvil.uses || 0) : 0;
+    const anvPanel = `<div class="panel two"><div class="col"><h3>Anvil <em>${uses} upgrade${uses === 1 ? '' : 's'} left</em></h3><div class="forge">${as(0)}<span>+</span>${as(1)}<span>+</span>${as(2)}<button class="sm" id="anvil">Upgrade</button></div><p class="dim">Click three items of the same tier to combine them into one item a tier higher (item level = the highest used). After two upgrades the anvil vanishes and appears elsewhere. Mythic Legendary items can only be forged into Absolute.</p></div><div class="col"><h3>Inventory ${used}/${OW.INV_SIZE}</h3><div class="grid">${inv}</div></div></div>`;
     const attrPanel = `<div class="panel two"><div class="col"><h3>Attributes <em>${p.points} point${p.points === 1 ? '' : 's'}</em></h3>${attrs}</div><div class="col"><h3>Stats</h3>${stats}</div></div>`;
-    $('#inv').innerHTML = `<div class="invwrap">${tabs}${tab === 'inv' ? invPanel : attrPanel}</div>`;
+    $('#inv').innerHTML = `<div class="invwrap">${tabs}${tab === 'inv' ? invPanel : tab === 'anvil' ? anvPanel : attrPanel}</div>`;
     UI.invDirty = false;
   };
-  UI.openInv = (tab) => { UI.forge = [null, null]; UI.invTab = tab || 'inv'; UI.renderInv(); $('#inv').className = ''; };
+  UI.openInv = (tab) => { UI.forge = tab === 'anvil' ? [null, null, null] : [null, null]; UI.invTab = tab || 'inv'; UI.renderInv(); $('#inv').className = ''; };
   UI.closeInv = () => { $('#inv').className = 'hidden'; tip().className = 'hidden'; };
   UI.bindInv = () => {
     const inv = $('#inv'), G = () => OW.G;
@@ -246,6 +249,12 @@
       if (t.id === 'sort') { const items = p.inv.filter(Boolean).sort((a, b) => b.rar - a.rar || a.slot.localeCompare(b.slot) || b.ilvl - a.ilvl); p.inv = items.concat(new Array(OW.INV_SIZE - items.length).fill(null)); return refresh(); }
       if (t.id === 'fmode') { UI.forgeMode = !UI.forgeMode; return refresh(); }
       if (t.id === 'adis') { p.autoDiscard = p.autoDiscard >= OW.R_ML ? -1 : p.autoDiscard + 1; OW.G.drops = OW.G.drops.filter((d) => d.item.rar > p.autoDiscard); return refresh(); }
+      if (t.id === 'anvil') {
+        const items = UI.forge.slice(0, 3), r = OW.anvil(items); if (r.err) { OW.hint(r.err); return; }
+        const idx = items.map((x) => p.inv.indexOf(x)); items.forEach((x) => (p.inv[p.inv.indexOf(x)] = null)); p.inv[Math.min(...idx)] = r.item;
+        if (UI.anvil) UI.anvil.uses = (UI.anvil.uses || 0) + 1; UI.forge = [null, null, null]; OW.sfx('level'); OW.msg('Upgraded: ' + r.item.name, '#ffd070');
+        if (UI.anvil && UI.anvil.uses >= 2) { OW.msg('The anvil crumbles...', '#aaa'); OW.G.state = 'play'; UI.closeInv(); return; } return refresh();
+      }
       if (t.id === 'forge') {
         const [a, b] = UI.forge, r = OW.forge(a, b); if (r.err) { OW.hint(r.err); return; }
         p.inv[p.inv.indexOf(a)] = null; p.inv[p.inv.indexOf(b)] = r.item; UI.forge = [null, null]; OW.msg('Forged: ' + r.item.name, '#fff'); return refresh();
@@ -254,6 +263,7 @@
       if (el.dataset.forge != null) { UI.forge[+el.dataset.forge] = null; return refresh(); }
       if (el.dataset.eq) { if (itemOf(el)) { OW.unequip(p, el.dataset.eq === 'ring' ? 'rings' : el.dataset.eq, +el.dataset.i); refresh(); } return; }
       const i = +el.dataset.inv, it = p.inv[i]; if (!it) return;
+      if (UI.invTab === 'anvil') { if (UI.forge.includes(it)) return; const s = UI.forge.indexOf(null); if (s < 0) { OW.hint('Anvil is full'); return; } if (it.rar >= OW.R_ML) { OW.hint('Mythic Legendary items cannot be upgraded here'); return; } const f0 = UI.forge.find(Boolean); if (f0 && f0.rar !== it.rar) { OW.hint('Items must be the same tier'); return; } UI.forge[s] = it; return refresh(); }
       if (e.shiftKey || UI.forgeMode) { if (it.rar === OW.R_ML && !UI.forge.includes(it)) { const s = UI.forge[0] ? 1 : 0; UI.forge[s] = it; refresh(); } else OW.hint('Only Mythic Legendary items can be forged'); return; }
       OW.equip(p, i); refresh();
     });

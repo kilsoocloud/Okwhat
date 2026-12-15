@@ -117,6 +117,7 @@
       { n: '+5% damage', f: (p) => { p.perm.dmgPct += 0.05; return '+5% damage'; } },
       { n: '+1 to all attributes', f: (p) => { OW.ATTRS.forEach((k) => (p.perm.attrs[k] = (p.perm.attrs[k] || 0) + 1)); return '+1 all attributes'; } },
     ];
+    scatter(5, (x, y) => props.push({ t: 'anvil', x, y, uses: 0 }), 12);
     scatter(18, (x, y) => props.push({ t: 'altar', x, y, alt: OW.pick(ALT) }), 14);
     scatter(10, (x, y) => props.push({ t: 'secret', x, y }), 20);
     scatter(14, (x, y, b) => { if (b === 1 || b === 2) props.push({ t: 'spring', x, y }); }, 12);

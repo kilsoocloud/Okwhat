@@ -18,8 +18,9 @@
     }
     return -1;
   };
-  function pickEffects(n, tagChar, exclude) {
-    const pool = OW.EFFECTS.filter((e) => e.tag.includes(tagChar) && (e.id !== 'fortune' || Math.random() < 0.12)); // XP effect is rare
+  function pickEffects(n, tagChar, ctx) {
+    ctx = ctx || {};
+    const pool = OW.EFFECTS.filter((e) => e.tag.includes(tagChar) && !e.old && (e.only !== 'platechest' || (ctx.slot === 'chest' && ctx.atype === 'plate')) && (e.id !== 'fortune' || Math.random() < 0.12)); // XP effect is rare
     const out = [];
     while (out.length < n && pool.length) {
       const e = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
@@ -27,13 +28,15 @@
     }
     return out;
   }
+  const STAT_CAP = { crit: 0.6, as: 0.5, cdr: 1, lifesteal: 5 / 8, area: 2 }; // per (rarity+1); lifesteal 5% at Mythic Legendary
   function rollStats(pool, n, rar, L, sm) {
     const out = [], used = new Set(), r = R[rar], il = OW.ilvlMult(L);
-    pool = pool.filter((k) => k !== 'hp' && k !== 'hpr' && (k !== 'xp' || Math.random() < 0.12)); // no max health / regen stats; XP is rare
+    pool = pool.filter((k) => k !== 'hp' && k !== 'hpr' && k !== 'dmg' && k !== 'critd' && (k !== 'xp' || Math.random() < 0.12)); // no max health / regen stats; XP is rare
     for (let i = 0; i < n && pool.length; i++) {
       const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
       const d = OW.STATS[k];
       let v = d.b * r.mult * il * sm * OW.rand(0.8, 1.25);
+      const cp = STAT_CAP[k]; if (cp) v = Math.min(v, cp * (rar + 1));
       v = d.dec ? Math.round(v * 10) / 10 : d.pct ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v));
       out.push({ k, v });
     }
@@ -78,7 +81,7 @@
         it.block = Math.min(0.4, 0.06 + rar * 0.02 + Math.random() * 0.05);
         it.stats = rollStats(OW.ARMOR_TYPES[it.atype].pool, Math.max(0, nStats - 1), rar, L, OW.ARMOR_TYPES[it.atype].sm);
       } else {
-        const pool = kind === 'tome' ? ['wis', 'mdmg', 'mana', 'luck', 'crit', 'xp', 'end'] : ['faith', 'ddmg', 'fmax', 'tou', 'hpr', 'hp', 'luck'];
+        const pool = kind === 'tome' ? ['wis', 'mdmg', 'mana', 'luck', 'crit', 'xp', 'end', 'cdr', 'status'] : ['faith', 'ddmg', 'fmax', 'tou', 'hpr', 'hp', 'luck'];
         it.stats = rollStats(pool, nStats + 1, rar, L, 1.2);
       }
     } else if (OW.ARMOR_BASE[slot]) {
@@ -95,7 +98,9 @@
       it.stats = rollStats(OW.JEWEL_POOL, n, rar, L, slot === 'artifact' ? 1.35 : 1);
     }
     it.kind = it.kind || slot;
-    it.fx = pickEffects(r.fx, tag === 'w' ? 'w' : tag === 'a' ? 'a' : 'j');
+    it.fx = pickEffects(r.fx, tag === 'w' ? 'w' : tag === 'a' ? 'a' : 'j', { slot, atype: it.atype });
+    const SCH = [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5];
+    for (const e of it.fx) { if (e.id === 'might') e.m = Math.round(SCH[Math.min(7, rar)] * OW.rand(0.85, 1) * 1000) / 1000 || 0.05; else if (e.id === 'brutality') e.m = Math.round(SCH[Math.min(7, rar)] * OW.rand(0.85, 1) * 1000) / 1000 || 0.05; else if (e.id === 'thornx2' || e.id === 'plague' || e.id === 'twice') e.m = 1; }
     for (const e of it.fx) if (e.id === 'fireaura') e.m = Math.round((0.05 + 0.15 * Math.max(0, Math.min(1, (rar - 4) / 4))) * 1000) / 1000; // Blazing Aura: 5% (rarity 4) .. 20% (Absolute) of max health per second
     // curse: Mythic Epic and above carry a curse that scales with tier
     if (rar >= 6) it.curse = Math.round(OW.rand(0.85, 1.15) * [0, 0, 0, 0, 0, 0, 36, 66][rar] * 10) / 10;
@@ -124,6 +129,14 @@
     if (r < minRar) r = minRar;
     return OW.genItem(r, L);
   };
+  // Anvil: three items of the same tier -> one item a tier higher (ilvl = highest used)
+  OW.anvil = (items) => {
+    if (items.length !== 3 || items.some((x) => !x)) return { err: 'Select three items.' };
+    const r = items[0].rar; if (items.some((x) => x.rar !== r)) return { err: 'All three items must be the same tier.' };
+    if (r >= OW.R_ML) return { err: 'Mythic Legendary items can only be forged.' };
+    const L = Math.max(...items.map((x) => x.ilvl));
+    return { item: OW.genItem(r + 1, L, { slot: OW.pick(items).slot === 'ring' ? 'ring' : OW.pick(items).slot }) };
+  };
   // Forge two Mythic Legendary items of the same slot into an Absolute
   OW.forge = (a, b) => {
     if (!a || !b || a === b) return { err: 'Select two different items.' };
@@ -131,7 +144,7 @@
     if (a.slot !== b.slot) return { err: 'Items must share an equipment slot.' };
     const it = JSON.parse(JSON.stringify(a));
     it.id = uid++; it.rar = OW.R_ABS; it.abs = 1;
-    const merge = (x, y) => { const m = {}; for (const s of x.concat(y)) m[s.k] = (m[s.k] || 0) + s.v; return Object.entries(m).map(([k, v]) => { const d = OW.STATS[k]; v *= 1.2; return { k, v: d.pct || d.dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v)) }; }); };
+    const merge = (x, y) => { const m = {}; for (const s of x.concat(y)) m[s.k] = (m[s.k] || 0) + s.v; return Object.entries(m).map(([k, v]) => { const d = OW.STATS[k]; v *= 1.2; if (k === 'crit') v = Math.min(v, 10); return { k, v: d.pct || d.dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v)) }; }); };
     it.stats = merge(a.stats, b.stats);
     it.fx = a.fx.concat(b.fx).map((e) => ({ id: e.id, m: e.m }));
     it.armor = Math.round(((a.armor || 0) + (b.armor || 0)) * 1.2);
