@@ -188,7 +188,7 @@
   const tip = () => $('#tip');
   function slotHtml(it, attrs, label) {
     const col = it ? OW.RARITIES[it.rar].color : '#3a3150';
-    return `<div class="slot ${it && OW.RARITIES[it.rar].anim ? 'abs' : ''}" ${it ? `data-rar="${it.rar}"` : ''} ${attrs} style="border-color:${col};--rc:${col}">${it ? `<img src="${OW.icon(it)}">` : `<span class="lab">${label || ''}</span>`}</div>`;
+    return `<div class="slot ${it && OW.RARITIES[it.rar].anim ? 'abs' : ''}" ${it ? `data-rar="${it.rar}"` : ''} ${attrs} style="border-color:${col};--rc:${col}">${it ? (() => { const u = OW.icon(it), sh = OW.shineOf(it); return `<img src="${u}">` + (sh ? `<i class="sh" style="-webkit-mask-image:url(${u});mask-image:url(${u});--sc:${sh.c};--sd:${sh.d};--so:${sh.o};--sl:${sh.dl}"></i>` : ''); })() : `<span class="lab">${label || ''}</span>`}</div>`;
   }
   UI.renderInv = () => {
     const G = OW.G, p = G.player, S = p.S;

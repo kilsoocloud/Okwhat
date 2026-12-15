@@ -64,10 +64,32 @@
     else if (k === 'tome') { paint(g, ['#5a7ad0', '#3a5aa0', '#141c40'], (p) => p.rect(6, 4, 20, 24)); g.fillStyle = '#e8dcc0'; g.fillRect(8, 26, 18, 2); paint(g, MAT.gold, (p) => p.rect(6, 4, 3, 24)); g.strokeStyle = MAT.gold[1]; g.lineWidth = 1.2; g.strokeRect(12, 8, 11, 11); gem(g, 17.5, 13.5, 3, acc); }
     else if (k === 'relic') { paint(g, MAT.gold, (p) => { p.moveTo(14, 4); p.lineTo(18, 4); p.lineTo(18, 12); p.lineTo(26, 12); p.lineTo(26, 16); p.lineTo(18, 16); p.lineTo(18, 28); p.lineTo(14, 28); p.lineTo(14, 16); p.lineTo(6, 16); p.lineTo(6, 12); p.lineTo(14, 12); p.closePath(); }); gem(g, 16, 14, 3, acc); }
   }
+  // hand-made art variants: hue drift per item, rarity grade, element tint from special effects, stat sparkles
+  const ART = {}, hash = (n) => { n = (Math.imul(n | 0, 2654435761) >>> 0); return (n % 1000) / 1000; };
+  const artVariant = (it) => {
+    const src = OW.ITEM_ART[it.kind]; let im = ART[src];
+    if (!im) { im = ART[src] = new Image(); im.onload = () => { for (const k in vcache) delete vcache[k]; if (OW.UI) OW.UI.invDirty = true; }; im.src = src; }
+    if (!im.complete || !im.naturalWidth) return null;
+    const R = OW.RARITIES, rc = R[it.rar].color, top = it.stats.slice().sort((a, b) => b.v - a.v)[0], acc = (top && ACC[top.k]) || rc;
+    const fxc = (it.fx.find((e) => FXC[e.id]) || {}).id, tint = fxc ? FXC[fxc] : null;
+    const key = [it.kind, it.rar, it.id % 7, top && top.k, fxc].join('|');
+    if (vcache[key]) return vcache[key];
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    if (it.rar >= 3 || tint) { const col = tint || rc, gr = g.createRadialGradient(64, 64, 20, 64, 64, 64); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.08 + 0.035 * it.rar; g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.globalAlpha = 1; }
+    const hue = Math.round((hash(it.id) - 0.5) * (it.rar >= 5 ? 24 : 70));
+    g.filter = `hue-rotate(${hue}deg) saturate(${0.9 + it.rar * 0.07}) brightness(${0.94 + it.rar * 0.02})`;
+    g.drawImage(im, 0, 0, 128, 128); g.filter = 'none';
+    if (tint) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.22; g.fillStyle = tint; g.fillRect(0, 0, 128, 128); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    // stat sparkles: one per rolled stat
+    it.stats.slice(0, 4).forEach((s, n) => { const x = [14, 114, 16, 112][n], y = [16, 20, 108, 110][n], col = ACC[s.k] || '#fff'; g.fillStyle = col; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 3, y - 3); g.lineTo(x + 9, y); g.lineTo(x + 3, y + 3); g.lineTo(x, y + 9); g.lineTo(x - 3, y + 3); g.lineTo(x - 9, y); g.lineTo(x - 3, y - 3); g.fill(); });
+    return (vcache[key] = c.toDataURL());
+  };
+  OW.shineOf = (it) => { if (it.rar < 1) return null; const fxc = (it.fx.find((e) => FXC[e.id]) || {}).id; return { c: fxc ? FXC[fxc] : '#ffffff', d: Math.max(1.4, 4.2 - it.rar * 0.35).toFixed(2) + 's', o: Math.min(0.95, 0.35 + it.rar * 0.08).toFixed(2), dl: (hash(it.id + 5) * 3).toFixed(2) + 's' }; };
+  const vcache = {};
   // hand-made art: drop a PNG in assets/items/<kind>.png and list the kind here
   OW.ITEM_ART = Object.fromEntries(['mace', 'greatsword', 'greataxe', 'scepter', 'shortsword', 'wand', 'staff', 'dagger'].map((k) => [k, 'assets/items/' + k + '.png']));
   OW.icon = (it) => {
-    if (OW.ITEM_ART[it.kind] && it.wep) return OW.ITEM_ART[it.kind];
+    if (OW.ITEM_ART[it.kind] && it.wep) { let v = null; try { v = artVariant(it); } catch (e) { /* tainted canvas (file://) */ } return v || OW.ITEM_ART[it.kind]; }
     const R = OW.RARITIES, rc = R[it.rar].color, top = it.stats.slice().sort((a, b) => b.v - a.v)[0], acc = (top && ACC[top.k]) || rc;
     const fxc = (it.fx.find((e) => FXC[e.id]) || {}).id, tint = fxc ? FXC[fxc] : null;
     const key = [it.kind, it.atype, it.rar, top && top.k, it.fx.map((e) => e.id).join(','), it.wep ? 1 : 0].join('|');

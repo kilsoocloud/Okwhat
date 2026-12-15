@@ -168,3 +168,7 @@ kbd{background:#2a1418;border-color:#6a5630}
 #bars{width:16.5%}.bar b{font-size:.46em;padding-left:1.5em;padding-right:.2em;letter-spacing:0}
 #hud{isolation:isolate;z-index:0}
 .card.wide .races.b4{grid-template-columns:repeat(4,1fr)}@media(max-width:800px){.card.wide .races.b4{grid-template-columns:repeat(2,1fr)}}
+.slot{position:relative}
+.slot .sh{position:absolute;left:8%;top:8%;width:84%;height:84%;pointer-events:none;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;opacity:var(--so);mix-blend-mode:screen;background:linear-gradient(115deg,transparent 42%,var(--sc) 50%,transparent 58%),radial-gradient(circle at 25% 30%,#fff 0,transparent 8%),radial-gradient(circle at 72% 62%,var(--sc) 0,transparent 9%);background-size:300% 100%,100% 100%,100% 100%;background-repeat:no-repeat;animation:shn var(--sd) linear var(--sl) infinite,twk calc(var(--sd) * .6) ease-in-out var(--sl) infinite}
+@keyframes shn{from{background-position:160% 0,0 0,0 0}to{background-position:-60% 0,0 0,0 0}}
+@keyframes twk{0%,100%{filter:brightness(.8)}50%{filter:brightness(1.8)}}
