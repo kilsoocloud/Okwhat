@@ -82,6 +82,34 @@
     }
     ox.putImageData(od, 0, 0); return out;
   };
+  // Pixel-art finish (matches the hand-made reference art): colour-graded light/shadow (warm highlights, cool shadows),
+  // rim light top-left, crevice shading, selective dark outline, light posterize. f = device px per source cell.
+  OW.stylize = (c, f, outline) => {
+    const w = c.width, h = c.height, x = c.getContext('2d'), im = x.getImageData(0, 0, w, h), d = im.data, o = new Uint8ClampedArray(d), st = Math.max(1, Math.round(f / 2));
+    const lumAt = (i, j) => { if (i < 0 || j < 0 || i >= w || j >= h) return -1; const k = (j * w + i) * 4; return o[k + 3] < 128 ? -1 : o[k] * 0.3 + o[k + 1] * 0.59 + o[k + 2] * 0.11; };
+    const out = (i, j) => lumAt(i, j) < 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const k = (j * w + i) * 4;
+      if (o[k + 3] < 128) {
+        if (outline && (!out(i - st, j) || !out(i + st, j) || !out(i, j - st) || !out(i, j + st))) {
+          const n = [[i - st, j], [i + st, j], [i, j - st], [i, j + st]].map(([a, b]) => (lumAt(a, b) >= 0 ? (b * w + a) * 4 : -1)).find((v) => v >= 0);
+          d[k] = o[n] * 0.2; d[k + 1] = o[n + 1] * 0.18; d[k + 2] = o[n + 2] * 0.26 + 6; d[k + 3] = 255;
+        }
+        continue;
+      }
+      const lum = o[k] * 0.3 + o[k + 1] * 0.59 + o[k + 2] * 0.11; if (lum < 42) continue;
+      let m = 1.08 - 0.2 * (j / h);
+      if (out(i - st, j - st) || out(i, j - st) || out(i - st, j)) m += 0.22; else if (out(i + st, j + st) || out(i, j + st)) m -= 0.24;
+      let dk = 0; for (const [a, b] of [[-st, 0], [st, 0], [0, -st], [0, st]]) { const q = lumAt(i + a, j + b); if (q >= 0 && q < lum * 0.55) dk++; } if (dk >= 2) m -= 0.14;
+      const nz = (Math.imul(i + 11, 374761393) ^ Math.imul(j + 7, 668265263)) >>> 0; m += ((nz % 1000) / 1000 - 0.5) * 0.06;
+      if (lum > 190) m = 1 + (m - 1) * 0.3;
+      let r = o[k], g = o[k + 1], b = o[k + 2];
+      if (m < 1) { const t = Math.min(0.6, (1 - m) * 1.1); r = r * m * (1 - t) + 34 * t; g = g * m * (1 - t) + 26 * t; b = b * m * (1 - t) + 70 * t; }
+      else { const t = Math.min(0.5, (m - 1) * 0.9); r = Math.min(255, r * m * (1 - t) + 255 * t); g = Math.min(255, g * m * (1 - t) + 236 * t); b = Math.min(255, b * m * (1 - t) + 200 * t); }
+      d[k] = Math.round(r / 8) * 8; d[k + 1] = Math.round(g / 8) * 8; d[k + 2] = Math.round(b / 8) * 8;
+    }
+    x.putImageData(im, 0, 0); return c;
+  };
   // sprite with a glowing pixel outline; k = device pixels per sprite pixel
   OW.glowSprite = (src, color, k = 1) => {
     const M = 3 * k, c = document.createElement('canvas'); c.width = src.width + 2 * M; c.height = src.height + 2 * M;

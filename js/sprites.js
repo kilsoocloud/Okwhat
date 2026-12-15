@@ -54,7 +54,7 @@
     const key = id + (v || '');
     if (cache[key]) return cache[key];
     let hd = cache['_' + id];
-    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(OW.epx(m))) : OW.epx(OW.epx(m)); lit(hd, BOSS[id] ? 8 : 4); cache['_' + id] = hd; }
+    if (!hd) { const m = OW.mkSprite(BOSS[id] || M[id], P); hd = BOSS[id] ? OW.epx(OW.epx(OW.epx(m))) : OW.epx(OW.epx(m)); OW.stylize(hd, BOSS[id] ? 8 : 4, false); cache['_' + id] = hd; }
     let out = hd;
     if (v === 'e') out = OW.glowSprite(OW.epx(hd), '#ffd820', 4);
     else if (v === 'b') out = OW.glowSprite(hd, '#30e0ff', 4);
