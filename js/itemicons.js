@@ -94,9 +94,7 @@
     const fxc = (it.fx.find((e) => FXC[e.id]) || {}).id, tint = fxc ? FXC[fxc] : null;
     const key = [it.kind, it.atype, it.rar, top && top.k, it.fx.map((e) => e.id).join(','), it.wep ? 1 : 0].join('|');
     if (cache[key]) return cache[key];
-    const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-    // glow for items with special effects / high rarity
-    if (it.fx.length || it.rar >= 4) { const col = tint || rc, gr = g.createRadialGradient(16, 16, 4, 16, 16, 16); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.18 + 0.1 * Math.min(3, it.fx.length); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); g.globalAlpha = 1; }
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.scale(4, 4);
     const at = it.atype;
     if (it.wep) weapon(g, it, tint);
     else if (ARMOR.includes(it.kind) || it.kind === 'shield') {
@@ -110,8 +108,17 @@
       if (t === 'plate') rivets(g, it.kind === 'chest' ? [[11, 8], [21, 8], [11, 24], [21, 24]] : it.kind === 'shield' ? [[8, 8], [24, 8], [8, 17], [24, 17]] : [[10, 8], [22, 8]]);
       if (t === 'leather' && it.kind !== 'shield') { g.fillStyle = '#d8b070'; g.fillRect(14, 4, 4, 2); }
     } else jewel(g, it, acc, rc);
+    g.setTransform(1, 0, 0, 1, 0, 0); OW.stylize(c, 4, true);
+    // specular glint on the lit upper-left of the item
+    g.save(); g.globalCompositeOperation = 'source-atop'; const sg = g.createLinearGradient(0, 0, 128, 128); sg.addColorStop(0, 'rgba(255,245,220,.28)'); sg.addColorStop(0.4, 'rgba(255,245,220,0)'); sg.addColorStop(1, 'rgba(10,5,30,.25)'); g.fillStyle = sg; g.fillRect(0, 0, 128, 128); g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-over'; g.scale(4, 4);
+    // glow for items with special effects / high rarity
+    if (it.fx.length || it.rar >= 4) { const col = tint || rc, gr = g.createRadialGradient(16, 16, 4, 16, 16, 16); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.18 + 0.1 * Math.min(3, it.fx.length); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); g.globalAlpha = 1; }
+    g.restore();
+    g.save(); g.scale(4, 4);
     // sparkles: one per special effect
     it.fx.slice(0, 4).forEach((e, i) => { const x = [4, 27, 5, 26][i], y = [5, 6, 25, 26][i]; g.fillStyle = FXC[e.id] || '#fff'; g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + 1, y - 1); g.lineTo(x + 3, y); g.lineTo(x + 1, y + 1); g.lineTo(x, y + 3); g.lineTo(x - 1, y + 1); g.lineTo(x - 3, y); g.lineTo(x - 1, y - 1); g.fill(); });
+    g.restore();
     return (cache[key] = c.toDataURL());
   };
 })();
