@@ -44,10 +44,10 @@
     <div class="card wide"><h1>HOLLOWFALL</h1><h2>Survive the dark. Grow stronger. Everything else is trying to kill you.</h2>
     <div class="two">
       <div><h3>Controls</h3><ul class="keys">
-        <li><kbd>W A S D</kbd> Move</li><li><kbd>Shift</kbd> Sprint (stamina)</li><li><kbd>Space</kbd> Dodge roll (stamina, brief invulnerability)</li>
-        <li><kbd>Mouse</kbd> Aim · <kbd>Left click</kbd> Attack (hold)</li><li><kbd>Q</kbd> / <kbd>Right click</kbd> Weapon ability 1</li>
-        <li><kbd>E</kbd> Weapon ability 2 (depends on your weapon: melee / bow / magic / holy)</li><li><kbd>C</kbd> Off-hand ability (shield, tome, relic, wand, scepter or 1H weapon)</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact: chests, shrines, altars</li>
-        <li><kbd>Tab</kbd> Inventory &amp; equipment (pauses)</li><li><kbd>P</kbd> Attributes &amp; stats</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
+        <li><kbd>W A S D</kbd> Move</li><li><kbd>Shift</kbd> Sprint</li><li><kbd>Space</kbd> Dodge roll</li>
+        <li><kbd>Mouse</kbd> Aim · <kbd>Left click</kbd> Attack</li><li><kbd>Q</kbd> / <kbd>Right click</kbd> Ability 1</li>
+        <li><kbd>E</kbd> Ability 2</li><li><kbd>C</kbd> Ability 3</li><li><kbd>V</kbd> Ability 4</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact</li>
+        <li><kbd>Tab</kbd> Inventory</li><li><kbd>P</kbd> Attributes</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
       <div><h3>How it works</h3><ul class="tips">
         <li>Enemies grow stronger the <b>longer you survive</b>.</li>
         <li>If you die, you start over.</li></ul></div>
