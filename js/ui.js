@@ -49,11 +49,7 @@
         <li><kbd>E</kbd> Weapon ability 2 (depends on your weapon: melee / bow / magic / holy)</li><li><kbd>C</kbd> Off-hand ability (shield, tome, relic, wand, scepter or 1H weapon)</li><li><kbd>R</kbd> Race ability</li><li><kbd>F</kbd> Interact: chests, shrines, altars</li>
         <li><kbd>Tab</kbd> Inventory &amp; equipment (pauses)</li><li><kbd>P</kbd> Attributes &amp; stats</li><li><kbd>M</kbd> Map · <kbd>Esc</kbd> Pause</li></ul></div>
       <div><h3>How it works</h3><ul class="tips">
-        <li>Enemies grow stronger the <b>longer you survive</b> — not with your level.</li>
-        <li><span style="color:#ffd820">Yellow-outlined elites</span> arrive every 5 minutes; <span style="color:#30e0ff">cyan-outlined bosses</span> every 10. Both drop much more XP and loot.</li>
-        <li>Each level gives <b>3 attribute points</b> — spend them in the inventory screen (Tab).</li>
-        <li>Hover any item or attribute for a tooltip. Click an item to equip it, right-click to discard.</li>
-        <li>Explore: chests, shrines (temporary buffs), altars and secrets (permanent buffs).</li>
+        <li>Enemies grow stronger the <b>longer you survive</b>.</li>
         <li>If you die, you start over.</li></ul></div>
     </div><button class="btn" id="go">Choose your race ▸</button></div>`;
     $('#go').onclick = UI.showRace;
