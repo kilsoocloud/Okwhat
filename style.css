@@ -167,3 +167,4 @@ h1{letter-spacing:.14em;text-shadow:0 0 14px #8a1c2488,0 2px 0 #000;color:#d8b45
 kbd{background:#2a1418;border-color:#6a5630}
 #bars{width:16.5%}.bar b{font-size:.46em;padding-left:1.5em;padding-right:.2em;letter-spacing:0}
 #hud{isolation:isolate;z-index:0}
+.card.wide .races.b4{grid-template-columns:repeat(4,1fr)}@media(max-width:800px){.card.wide .races.b4{grid-template-columns:repeat(2,1fr)}}

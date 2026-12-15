@@ -94,7 +94,11 @@
     const roll = OW.xpRoll(S.luck);
     const xp = e.xp * S.xpMult * roll;
     OW.addXp(xp); OW.sfx('kill');
-    if (S.killheal) p.hp = Math.min(S.maxHp, p.hp + S.maxHp * S.killheal);
+    if (S.killheal) OW.heal(p, S.maxHp * S.killheal);
+    { const ss = OW.pv(p, 'soul_siphon'); if (ss) { const f = 0.03 * ss.v; p.mana = Math.min(S.maxMana, p.mana + S.maxMana * f); p.faith = Math.min(S.maxFaith, p.faith + S.maxFaith * f); p.stam = Math.min(S.maxStam, p.stam + S.maxStam * f); } }
+    { const co = OW.pv(p, 'contagion'), py = OW.pv(p, 'pyre'), pd = e.dots.find((x) => x.poison), bd = e.dots.find((x) => x.burnDot || x.col === '#ff8020');
+      if (co && pd) { let n = 0; for (const t of OW.nearEnemies(e.x, e.y, 70)) { if (t === e || t.dead || n >= co.lv + 1) continue; t.dots.push({ t: 4, dps: pd.dps, col: '#60d040', poison: 1 }); G.beams.push({ x1: e.x, y1: e.y, x2: t.x, y2: t.y, t: 0.15, col: '#70e040' }); n++; } }
+      if (py && bd && Math.random() < 0.12 * py.v) { OW.ring(e.x, e.y, 46, '#ff8030'); OW.boom(e.x, e.y, 46, '#ff8030'); for (const t of OW.nearEnemies(e.x, e.y, 46)) if (!t.dead && t !== e) OW.dealDamage(t, Math.max(bd.dps * 4, e.maxHp * 0.15), false); } }
     OW.xpFeed && OW.xpFeed(xp, roll);
     if (roll > 1) OW.burst(e.x, e.y, 14, '#ffd040');
     const rolls = e.boss ? 40 + 15 * e.bossIdx : e.elite ? 5 : 1;
@@ -175,7 +179,7 @@
     if (Math.abs(e.x - ox) + Math.abs(e.y - oy) < spd * dt * 0.3) { const s = e.side || (e.side = Math.random() < 0.5 ? 1 : -1); w.move(e, -Math.sin(ang) * s * spd * dt, Math.cos(ang) * s * spd * dt, e.r * 0.7); }
   }
   OW.updateEnemies = (dt) => {
-    const G = OW.G, p = G.player, list = G.enemies;
+    const G = OW.G, real = G.player, p = G.decoy && G.decoy.t > 0 ? G.decoy : real, list = G.enemies; // a mirror-image clone draws enemy attention
     OW.rebuildGrid(); G.flowT = (G.flowT || 0) - dt; updateFlow(G.flowT <= 0); if (G.flowT <= 0) G.flowT = 0.5;
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
@@ -199,7 +203,7 @@
         if (e.cs === 'dash') {
           const sp = c.speed * (e.elite ? 1.2 : 1), ox = e.x, oy = e.y, mx = Math.cos(e.cang) * sp * dt, my = Math.sin(e.cang) * sp * dt;
           if (d.phase || d.fly) { e.x += mx; e.y += my; } else G.world.move(e, mx, my, e.r * 0.7);
-          if (!e.hit && Math.hypot(p.x - e.x, p.y - e.y) < e.r + 7) { e.hit = true; OW.damagePlayer(e.dmg * c.mul, e); G.shake = Math.max(G.shake, 2); OW.burst(p.x, p.y, 6, '#ff5030'); }
+          if (!e.hit && Math.hypot(p.x - e.x, p.y - e.y) < e.r + 7 && p === real) { e.hit = true; OW.damagePlayer(e.dmg * c.mul, e); G.shake = Math.max(G.shake, 2); OW.burst(p.x, p.y, 6, '#ff5030'); }
           e.cdur -= dt;
           if (e.cdur <= 0 || Math.abs(e.x - ox) + Math.abs(e.y - oy) < sp * dt * 0.2) { e.cs = 'rest'; e.crest = c.rest; }
           continue;
@@ -239,14 +243,21 @@
         const ox = e.x - o.x, oy = e.y - o.y, dd = Math.hypot(ox, oy), min = (e.r + o.r) * 0.9;
         if (dd > 0 && dd < min) { const f = ((min - dd) / min) * 30 * dt; const nx = e.x + (ox / dd) * f, ny = e.y + (oy / dd) * f; if (e.def.phase || e.def.fly || G.world.free(nx, ny, e.r * 0.6)) { e.x = nx; e.y = ny; } }
       }
-      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = e.elite ? 0.55 : 0.9; OW.damagePlayer(e.dmg * (e.weak > 0 ? 1 - e.weakV : 1), e); }
+      if (dist < e.r + 6 && e.atkT <= 0) { e.atkT = e.elite ? 0.55 : 0.9; if (p === real) OW.damagePlayer(e.dmg * (e.weak > 0 ? 1 - e.weakV : 1), e); }
     }
   };
   OW.updateFires = (dt) => {
     const G = OW.G, a = G.fires;
     for (let i = a.length - 1; i >= 0; i--) {
       const f = a[i]; f.t -= dt; f.acc += dt;
-      if (f.acc >= 0.25) { f.acc -= 0.25; for (const t of OW.nearEnemies(f.x, f.y, f.r)) if (!t.dead && OW.dist(f.x, f.y, t.x, t.y) < f.r + t.r) OW.dealDamage(t, f.dps * 0.25, false); }
+      const ty = f.type || 'fire';
+      if (ty === 'bolt') {
+        if (f.acc >= 0.4) { f.acc -= 0.4; const c = OW.nearEnemies(f.x, f.y, f.r).filter((t) => !t.dead && OW.dist(f.x, f.y, t.x, t.y) < f.r + t.r);
+          for (let k = 0; k < 2 && c.length; k++) { const t = c.splice(Math.floor(Math.random() * c.length), 1)[0]; G.beams.push({ x1: t.x + OW.rand(-8, 8), y1: t.y - 110, x2: t.x, y2: t.y, t: 0.15, col: '#d8f0ff' }); OW.hitEnemy(t, f.dps, { school: 'magic', src: 'spell' }); if (!t.boss) t.stun = Math.max(t.stun || 0, 0.4); OW.burst(t.x, t.y, 4, '#d8f0ff'); } }
+      } else if (f.acc >= 0.25) { f.acc -= 0.25; for (const t of OW.nearEnemies(f.x, f.y, f.r)) if (!t.dead && OW.dist(f.x, f.y, t.x, t.y) < f.r + t.r) {
+        if (ty === 'poison') { if (!(t.zpT > G.time)) { t.zpT = G.time + 0.9; t.dots.push({ t: 3, dps: f.dps, col: '#60d040', poison: 1 }); } }
+        else if (ty === 'ice') { t.slow = { t: 0.8, v: 0.45 }; OW.dealDamage(t, f.dps * 0.25, false); }
+        else OW.dealDamage(t, f.dps * 0.25, false); } }
       if (f.t <= 0) a.splice(i, 1);
     }
   };

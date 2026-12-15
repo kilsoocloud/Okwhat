@@ -24,12 +24,12 @@
   OW.abilIcon = (key) => {
     if (cache[key] !== undefined) return cache[key];
     try {
-      const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), col = COLS[key] || '#667';
+      const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), col = COLS[key] || ((OW.blessInfo && (OW.blessInfo('abil', key) || OW.blessInfo('pas', key))) || {}).col || '#667';
       const bg = g.createLinearGradient(0, 0, S, S); bg.addColorStop(0, col); bg.addColorStop(1, '#0c0a12');
       g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(2, 2, S - 4, S - 4, 12) : g.rect(2, 2, S - 4, S - 4); g.fill();
       g.save(); g.beginPath(); g.roundRect ? g.roundRect(2, 2, S - 4, S - 4, 12) : g.rect(2, 2, S - 4, S - 4); g.clip();
       g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, S, S / 2);
-      (draw[key] || (() => {}))(g); g.restore();
+      if (draw[key]) draw[key](g); else { const b = OW.blessInfo && (OW.blessInfo('abil', key) || OW.blessInfo('pas', key)); if (b) { g.fillStyle = b.col || '#ddd'; g.globalAlpha = .35; g.beginPath(); g.arc(32, 32, 24, 0, 6.3); g.fill(); g.globalAlpha = 1; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 4; g.font = 'bold 34px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.glyph || '?', 32, 34); } } g.restore();
       g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(2, 2, S - 4, S - 4, 12) : g.rect(2, 2, S - 4, S - 4); g.stroke();
       return (cache[key] = c.toDataURL());
     } catch (e) { return (cache[key] = ''); }

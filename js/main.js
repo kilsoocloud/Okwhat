@@ -40,6 +40,7 @@
     else if (k === 'e' && !e.repeat) inp.nova = true;
     else if (k === 'r' && !e.repeat) inp.race = true;
     else if (k === 'c' && !e.repeat) inp.off = true;
+    else if (k === 'v' && !e.repeat) inp.v = true;
     else if (k === 'f' && !e.repeat) interact();
   });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (KEYS[k]) inp[KEYS[k]] = 0; else if (k === 'shift') inp.shift = 0; else if (k === 'q') inp.q = 0; });
@@ -94,7 +95,7 @@
     }
     OW.updatePlayer(dt, inp);
     if (G.state !== 'play') return;
-    if (p.pendingUp > 0) { G.state = 'upgrade'; inp.attack = false; UI.showUpgrade(); return; }
+    if ((p.pendAbil || 0) + (p.pendPas || 0) > 0) { G.state = 'upgrade'; inp.attack = false; UI.showBlessing(); return; }
     OW.updateSpawns(dt); OW.updateEnemies(dt); OW.updatePProj(dt); OW.updateEProj(dt); OW.updateHazards(dt); OW.updateDrops(dt); OW.updateFires(dt);
     // opened chests vanish after a few seconds and respawn somewhere else later
     for (const pr of G.world.props) {
@@ -199,7 +200,8 @@
     for (const pr of w.props) if (!pr.gone && vis(pr.x, pr.y)) drawProp(pr, Math.round(pr.x - cx), Math.round(pr.y - cy), p);
     for (const d of w.decor) if (vis(d.x, d.y, 24)) drawDecor(d, Math.round(d.x - cx), Math.round(d.y - cy), t);
     OW.drawHazards(g, cx, cy);
-    for (const f of G.fires) { const fl = 0.5 + 0.3 * Math.sin(t * 14 + f.x); g.globalAlpha = Math.min(1, f.t) * fl; g.fillStyle = '#ff5a10'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r, 0, OW.TAU); g.fill(); g.fillStyle = '#ffc040'; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r * 0.5, 0, OW.TAU); g.fill(); g.globalAlpha = 1; }
+    const FC = { fire: ['#ff5a10', '#ffc040'], poison: ['#3a9a20', '#a0f050'], ice: ['#5a9ad0', '#d8f4ff'], bolt: ['#3a6ac0', '#d0e8ff'] };
+    for (const f of G.fires) { const fl = 0.5 + 0.3 * Math.sin(t * 14 + f.x), c = FC[f.type || 'fire']; g.globalAlpha = Math.min(1, f.t) * fl * (f.type === 'bolt' ? 0.6 : 1); g.fillStyle = c[0]; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r, 0, OW.TAU); g.fill(); g.fillStyle = c[1]; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r * 0.5, 0, OW.TAU); g.fill(); if (f.type === 'bolt') { g.globalAlpha = Math.min(1, f.t); g.strokeStyle = '#d0e8ff'; g.lineWidth = 0.8; g.beginPath(); g.arc(f.x - cx, f.y - cy, f.r, 0, OW.TAU); g.stroke(); } g.globalAlpha = 1; }
     for (const d of G.drops) {
       if (!vis(d.x, d.y)) continue; const r = OW.RARITIES[d.item.rar], x = Math.round(d.x - cx), y = Math.round(d.y - cy + Math.sin(t * 4 + d.x) * 1.5);
       const col = r.anim ? `hsl(${(t * 200) % 360},100%,70%)` : r.color;
@@ -212,10 +214,11 @@
     // entities, y-sorted
     const ents = [];
     for (const e of G.enemies) if (!e.dead && vis(e.x, e.y, 60)) ents.push(e);
-    ents.push(p); ents.sort((a, b) => a.y - b.y);
+    ents.push(p); if (G.decoy) ents.push(G.decoy); ents.sort((a, b) => a.y - b.y);
     for (const e of ents) {
       const x = R2(e.x - cx), y = R2(e.y - cy);
       if (e === p) { drawPlayer(x, y); continue; }
+      if (e === G.decoy) { g.globalAlpha = 0.55; g.save(); g.translate(0, 0); drawPlayer(x, y, true); g.restore(); g.globalAlpha = 1; continue; }
       if (e.hidden > 0) continue;
       if (e.cs === 'wind') { g.strokeStyle = 'rgba(255,70,50,.5)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(e.cang) * 110, y + Math.sin(e.cang) * 110); g.stroke(); g.fillStyle = '#ff4030'; g.fillRect(x - 1, y - e.r - 16, 2, 6); g.fillRect(x - 1, y - e.r - 8, 2, 2); }
       const v = e.boss ? 'b' : e.elite ? 'e' : e.flash > 0 ? 'h' : '', s = OW.spr(e.sprite, v);
@@ -274,7 +277,7 @@
     if (glow) { g.shadowColor = glow; g.shadowBlur = 10 + 5 * Math.sin(t * 5); }
     g.drawImage(wc, -8, -12); g.restore();
   }
-  function drawPlayer(x, y) {
+  function drawPlayer(x, y, ghost) {
     const G = OW.G, p = G.player, t = performance.now() / 1000, e = p.eq;
     // facing: aim direction while attacking / idle, walking direction otherwise
     const fa = p.faceT > 0 || !p.moving ? p.aim : Math.atan2(p.mvy || 0, p.mvx || 0), fc = Math.cos(fa), fs = Math.sin(fa);
@@ -314,6 +317,7 @@
     if (p.swing) { const sw = p.swing; g.strokeStyle = '#fff'; g.globalAlpha = sw.t / 0.16 * 0.8; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, sw.range * 0.85, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.lineWidth = 0.8; g.strokeStyle = '#9ac'; g.beginPath(); g.arc(x, y, sw.range * 0.65, sw.ang - sw.arc / 2, sw.ang + sw.arc / 2); g.stroke(); g.globalAlpha = 1; }
     if (p.S.frostAura || p.S.fireAura) { g.strokeStyle = p.S.fireAura ? 'rgba(255,120,40,.4)' : 'rgba(120,200,255,.4)'; g.lineWidth = 0.6; g.setLineDash([3, 3]); g.beginPath(); g.arc(x, y, 70, 0, OW.TAU); g.stroke(); g.setLineDash([]); }
     g.fillStyle = '#fff'; g.globalAlpha = 0.5; g.fillRect(x + Math.cos(p.aim) * 16 - 1, y + Math.sin(p.aim) * 16 - 1, 2, 2); g.globalAlpha = 1;
+    if (!ghost && p.shield) { const k = Math.min(1, p.shield.v / Math.max(1, p.shield.max)); g.strokeStyle = p.blaze ? 'rgba(255,150,60,' + (0.35 + 0.4 * k) + ')' : 'rgba(150,170,255,' + (0.35 + 0.4 * k) + ')'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y - 1, 11 + Math.sin(t * 6) * 0.6, 0, OW.TAU); g.stroke(); g.fillStyle = p.blaze ? 'rgba(255,120,40,.12)' : 'rgba(130,150,255,.12)'; g.fill(); }
   }
   function lighting(cx, cy) {
     const G = OW.G, p = G.player, blind = G.blind > 0;
@@ -352,6 +356,6 @@
     level(n = 1) { for (let i = 0; i < n; i++) OW.addXp(OW.G.player.xpNext); },
     boss(i = 0) { OW.spawnBoss(i); },
     god() { OW.G.player.god = true; },
-    upgrade() { OW.G.player.pendingUp++; },
+    upgrade() { OW.G.player.pendAbil++; },
   };
 })();

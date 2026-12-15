@@ -77,14 +77,18 @@
     <button class="btn" id="again">Try again ▸</button></div>`;
     $('#again').onclick = UI.showRace;
   };
-  UI.showUpgrade = () => {
-    const p = OW.G.player, pool = OW.UPGRADES.filter((u) => (p.up[u.id] || 0) < u.max), picks = [];
-    while (picks.length < 6 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-    $('#screen').className = ''; $('#screen').innerHTML = `<div class="card wide"><h1>Ability Upgrade</h1><h2>Level ${p.level} reached — choose one permanent spell upgrade</h2><div class="races">` +
-      picks.map((u) => `<div class="race" data-u="${u.id}"><h3>${u.name}</h3><p class="dim">${u.spell}</p><p class="ab"><b>${u.desc}</b></p><p class="dim">Rank ${(p.up[u.id] || 0) + 1} / ${u.max}</p><button class="btn">Choose</button></div>`).join('') + `</div></div>`;
-    document.querySelectorAll('[data-u]').forEach((el) => (el.onclick = () => {
-      p.up[el.dataset.u] = (p.up[el.dataset.u] || 0) + 1; p.pendingUp--; OW.sfx('level'); OW.msg('Upgrade: ' + OW.UPGRADES.find((u) => u.id === el.dataset.u).name, '#ffe070');
-      if (p.pendingUp > 0) UI.showUpgrade(); else { UI.hideScreen(); OW.G.state = 'play'; }
+  UI.showBlessing = () => {
+    const p = OW.G.player, kind = (p.pendAbil || 0) > 0 ? 'abil' : (p.pendPas || 0) > 0 ? 'pas' : null;
+    if (!kind) { UI.hideScreen(); OW.G.state = 'play'; return; }
+    let offers = OW.blessOffers(p, kind, 4);
+    if (!offers.length) { if (kind === 'abil') p.pendAbil--; else p.pendPas--; UI.showBlessing(); return; }
+    const ik = (o) => { const b = OW.blessInfo(o.kind, o.id); return OW.abilIcon(b.key || o.id); };
+    $('#screen').className = ''; $('#screen').innerHTML = `<div class="card wide"><h1>${kind === 'abil' ? 'Ability Blessing' : 'Passive Blessing'}</h1><h2>${kind === 'abil' ? 'Choose an ability (max ' + OW.MAX_ABIL + ', level up to ' + OW.MAX_ABIL_LV + ')' : 'Choose a passive (max level ' + OW.MAX_PAS_LV + ')'}</h2><div class="races b4">` +
+      offers.map((o, i) => { const b = OW.blessInfo(o.kind, o.id), T = OW.TIERS[o.tier]; return `<div class="race" data-b="${i}" style="border-color:${T.col}"><h3 style="color:${T.col}">${b.name}</h3><p class="dim"><img src="${ik(o)}" style="width:2.4em;vertical-align:middle"> ${T.name} · ${o.isNew ? 'NEW' : 'Lv ' + (o.lv - 1) + ' → ' + o.lv}</p><p class="ab"><b>${OW.blessDesc(o.kind, o.id, o.lv, o.tier)}</b></p><button class="btn">Choose</button></div>`; }).join('') + `</div></div>`;
+    document.querySelectorAll('[data-b]').forEach((el) => (el.onclick = () => {
+      const o = offers[+el.dataset.b]; OW.takeBless(p, o); if (kind === 'abil') p.pendAbil--; else p.pendPas--;
+      OW.sfx('level'); OW.msg('Blessing: ' + OW.blessInfo(o.kind, o.id).name, OW.TIERS[o.tier].col);
+      UI.showBlessing();
     }));
   };
   UI.showPause = (msg) => {
@@ -136,12 +140,12 @@
     } else bb.className = 'hidden';
     const R = OW.RACES[p.race];
     const cdTxt = (t) => (t > 0 ? Math.ceil(t) + 's' : 'RDY');
-    const grp = OW.ABIL[OW.abilityGroup(p)], offA = OW.offAbility(p), slots = [['Q', grp.q], ['E', grp.e], ['C', offA]].filter((s) => s[1]).map(([k, d]) => { const c = d.cost(p), cd = p.cd[d.key]; return { k, d, c, cd, ok: p[d.res] >= c }; });
-    const key = [OW.abilityGroup(p), !!offA, ...slots.map((s) => s.d.name + s.c + Math.ceil(s.cd * 2) + s.ok), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
+    const slots = p.bl.abil.slice(0, 4).map((e, i) => { const d = OW.blessInfo('abil', e.id), c = Math.round(OW.abilityCost(p, d)), cd = p.cd[e.id] || 0; return { k: OW.ABIL_KEYS[i], d, e, c, cd, ok: p[d.res] >= c }; });
+    const key = [...slots.map((s) => s.d.name + s.e.lv + s.c + Math.ceil(s.cd * 2) + s.ok), Math.ceil(p.rab.cd), Math.ceil(p.rab.t), p.buffs.map((x) => x.id + Math.ceil(x.t)).join()].join('|');
     if (key !== abilKey) {
       abilKey = key;
       const resName = { stam: 'stamina', mana: 'mana', faith: 'faith' };
-      $('#abil').innerHTML = slots.map((s) => `<div class="ab ${s.cd > 0 ? 'cd' : s.ok ? '' : 'dis'}"><span class="ai"><img src="${OW.abilIcon(s.d.key)}"><kbd>${s.k}</kbd></span><span class="at">${s.d.name}<br>${s.cd > 0 ? cdTxt(s.cd) : s.c + ' ' + resName[s.d.res]}</span></div>`).join('') + (offA ? '' : '<div class="ab dis"><span class="ai"><kbd>C</kbd></span><span class="at">Off-hand<br>none equipped</span></div>') +
+      $('#abil').innerHTML = slots.map((s) => `<div class="ab ${s.cd > 0 ? 'cd' : s.ok ? '' : 'dis'}"><span class="ai"><img src="${OW.abilIcon(s.d.key || s.d.id)}"><kbd>${s.k}</kbd></span><span class="at" style="color:${OW.TIERS[s.e.tier].col}">${s.d.name} ${s.e.lv}<br>${s.cd > 0 ? cdTxt(s.cd) : s.c + ' ' + resName[s.d.res]}</span></div>`).join('') + 
         (R.ability ? `<div class="ab ${p.rab.cd > 0 ? 'cd' : 'on'}"><span class="ai"><img src="${OW.abilIcon(R.ability.name === 'Bloodlust' ? 'bloodlust' : 'ascend')}"><kbd>R</kbd></span><span class="at">${R.ability.name}<br>${p.rab.t > 0 ? 'ACTIVE ' + Math.ceil(p.rab.t) + 's' : cdTxt(p.rab.cd)}</span></div>` : `<div class="ab on"><span class="ai"><img src="${OW.abilIcon('lineage')}"></span><span class="at">Arcane Lineage<br>+${Math.round(S.elfPct)}% mana regen</span></div>`);
       $('#buffs').innerHTML = p.buffs.map((x) => `<span style="border-color:${x.col}">${x.name} ${Math.ceil(x.t)}s</span>`).join('') + (p.harvest ? `<span>Souls ×${p.harvest}</span>` : '');
     }
@@ -201,7 +205,9 @@
       row('Move speed', Math.round(S.move)), row('Attack speed', '×' + S.aps.toFixed(2)), row('Weapon dmg', OW.fmt(OW.wepBase(p, w))),
       row('Damage bonus', `+${Math.round(S.dmgPct * 100)}%  (Magic +${Math.round(S.magicPct * 100)}%, Divine +${Math.round(S.divinePct * 100)}%)`),
       row('Loot bonus', `+${Math.round(S.luck * 2)}% Epic+ drop rate`), row('Curse', S.curse ? `<span style="color:#c0306a">+${Math.round(S.curse * 10) / 10}% enemies, health, damage${S.curseLuck > 0 ? ' (' + Math.round(S.curseLuck * 10) / 10 + '% from luck)' : ''}</span>` : 'None'), row('Crit', `${Math.round(S.crit * 100)}% · ×${S.critMult.toFixed(2)}`), row('5x XP chance', Math.round(c5 * 1000) / 10 + '%'), row('XP bonus', `+${Math.round((S.xpMult - 1) * 100)}%`),
-      Object.keys(p.up).length ? row('Spell upgrades', Object.entries(p.up).map(([k, v]) => OW.UPGRADES.find((u) => u.id === k).name + ' ×' + v).join(', ')) : '',
+      p.bl.abil.length ? row('Abilities', p.bl.abil.map((e) => `<span style="color:${OW.TIERS[e.tier].col}">${OW.blessInfo('abil', e.id).name} ${e.lv}</span>`).join(', ')) : '',
+      p.bl.pas.length ? row('Passives', p.bl.pas.map((e) => `<span style="color:${OW.TIERS[e.tier].col}" title="${OW.blessDesc('pas', e.id, e.lv, e.tier)}">${OW.blessInfo('pas', e.id).name} ${e.lv}</span>`).join(', ')) : '',
+      S.cdr ? row('Cooldown reduction', Math.round(S.cdr * 100) + '%') : '',
       p.race === 'elf' ? row('Mana regen bonus', `+${Math.round(S.elfPct)}%`) : '',
     ].join('');
     const inv = p.inv.map((it, i) => slotHtml(it, `data-inv="${i}"`)).join('');
