@@ -64,7 +64,10 @@
     else if (k === 'tome') { paint(g, ['#5a7ad0', '#3a5aa0', '#141c40'], (p) => p.rect(6, 4, 20, 24)); g.fillStyle = '#e8dcc0'; g.fillRect(8, 26, 18, 2); paint(g, MAT.gold, (p) => p.rect(6, 4, 3, 24)); g.strokeStyle = MAT.gold[1]; g.lineWidth = 1.2; g.strokeRect(12, 8, 11, 11); gem(g, 17.5, 13.5, 3, acc); }
     else if (k === 'relic') { paint(g, MAT.gold, (p) => { p.moveTo(14, 4); p.lineTo(18, 4); p.lineTo(18, 12); p.lineTo(26, 12); p.lineTo(26, 16); p.lineTo(18, 16); p.lineTo(18, 28); p.lineTo(14, 28); p.lineTo(14, 16); p.lineTo(6, 16); p.lineTo(6, 12); p.lineTo(14, 12); p.closePath(); }); gem(g, 16, 14, 3, acc); }
   }
+  // hand-made art: drop a PNG in assets/items/<kind>.png and list the kind here
+  OW.ITEM_ART = { mace: 'assets/items/mace.png' };
   OW.icon = (it) => {
+    if (OW.ITEM_ART[it.kind] && it.wep) return OW.ITEM_ART[it.kind];
     const R = OW.RARITIES, rc = R[it.rar].color, top = it.stats.slice().sort((a, b) => b.v - a.v)[0], acc = (top && ACC[top.k]) || rc;
     const fxc = (it.fx.find((e) => FXC[e.id]) || {}).id, tint = fxc ? FXC[fxc] : null;
     const key = [it.kind, it.atype, it.rar, top && top.k, it.fx.map((e) => e.id).join(','), it.wep ? 1 : 0].join('|');
